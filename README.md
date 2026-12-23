@@ -6,6 +6,8 @@ This branch uses Android SQLiteOpenHelper. The HTML preview continues to use bro
 
 ## Android testing
 
+Run Build-Preview.ps1 from PowerShell on the original Windows build machine. This offline script uses the existing EditReportTools folder and checks for the preview 8 signing certificate. It does not install anything. Export a backup before installing. This script has not been tested on Windows yet.
+
 Run `gradle -PisolatedTest :app:assembleDebug` or download the FinalTake-SQLite-test artifact from the branch's Actions run. The separate test app cannot access existing projects. Back up all projects in the old app, keep the old app installed, then restore the JSON in the test app. Confirm Settings shows SQLite, verify project and take counts and check that new takes persist after a restart. Keep an independent backup before uninstalling any build.
 
 For an in-place migration, build without the isolatedTest property and use the original signing identity and application ID. On first launch the app imports the existing editreport1 store in one transaction, checks the written records, and leaves the original copy intact. Once initialized, SQLite is authoritative. The old copy is not kept in sync. Backups remain unencrypted version 1 JSON.
