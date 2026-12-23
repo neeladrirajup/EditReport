@@ -1,4 +1,4 @@
-# FinalTake • SQLite preview
+# FinalTake • Relational SQLite preview 2.0.5-ui.10
 
 *From Action to Edit.*
 
@@ -10,11 +10,26 @@ Run Build-Preview.ps1 from PowerShell on the original Windows build machine. Thi
 
 Run `gradle -PisolatedTest :app:assembleDebug` or download the FinalTake-SQLite-test artifact from the branch's Actions run. The separate test app cannot access existing projects. Back up all projects in the old app, keep the old app installed, then restore the JSON in the test app. Confirm Settings shows SQLite, verify project and take counts and check that new takes persist after a restart. Keep an independent backup before uninstalling any build.
 
-For an in-place migration, build without the isolatedTest property and use the original signing identity and application ID. On first launch the app imports the existing editreport1 store in one transaction, checks the written records, and leaves the original copy intact. Once initialized, SQLite is authoritative. The old copy is not kept in sync. Backups remain unencrypted version 1 JSON.
+For an in-place migration, build without the isolatedTest property and use the original signing identity and application ID. On first launch the app imports the previous SQLite records or the existing editreport1 store in one transaction, checks the written records, and leaves the original copy intact. Once initialized, SQLite is authoritative. The old copy is not kept in sync. Backups remain unencrypted version 1 JSON.
 
 ## Storage design
 
-The private finaltake.db contains a state revision and records for settings, projects, days, individual takes and drafts. Child records use ordinal paths to preserve order and duplicate names. Deleting a middle item can change subsequent paths. The UI still holds and compares the whole project model in memory. Only changed records are written in normal saves. Stale writers are rejected. A damaged database blocks startup instead of silently replacing data.
+The [schema](app/src/main/assets/schema.sql) creates ten application tables in finaltake.db, schema version 2. Foreign keys are enabled on every Android connection. Use PRAGMA foreign_keys=ON in external tools.
+
+| Table | Main relationship |
+|---|---|
+| Projects | Movie, production credits and archive status |
+| ShootingDays | One report per project and date |
+| Locations | Unique location names within each project |
+| LocationVisits | Ordered visits to locations on a shooting day |
+| Cameras | Cameras assigned to a project |
+| ShotTypes | Shot labels used by takes |
+| Takes | One row per take linked to a visit, camera and shot type |
+| Drafts | Unfinished fields, with links to known projects, days and takes |
+| Settings | Active project, preferences, last backup request and write revision |
+| BackupHistory | Migration, restore and backup request events. A request does not confirm a file was written. |
+
+Scene, take, card and clip numbers stay as text. Duplicate card/clip pairs on the same day and camera are rejected. The extra column retains additional attributes from backups. All core fields use named columns. No media files are stored. The UI still reconstructs the full project model in memory. Settings and changed rows are saved together. Parent changes use deferred foreign keys. Stale revisions are refused. On migration from version 1 the old records and state tables are dropped only in the transaction that verifies imported rows. An interrupted upgrade can resume on next launch.
 
 Run `node qa/sqlite.cjs` from the repository root with Node 24 for the SQL and adapter test. This simulates the Java bridge. Native migration, device storage pressure and performance still require Android testing.
 

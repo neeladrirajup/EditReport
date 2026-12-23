@@ -217,7 +217,7 @@ const img='<img alt="" src="'+logo+'">', blank=()=>({version:1,projects:[],curre
 let db=blank(),p,r,page='home',filter='',draftKey='',timer,locked=false
 // Keep the old key and WebView origin stable for upgrades from EditReport.
 const nativeStore=window.FinalTakeDB
-let revision=0, committed=new Map(), storageError=false
+let revision=0, committed={}, storageError=false
 function records(data){
  const rows=new Map()
  const put=(path,value)=>rows.set(path,JSON.stringify(value))
@@ -268,35 +268,122 @@ function assemble(rows){
  if(rows.size!==check.size||Array.from(check).some(([k,v])=>rows.get(k)!==v))throw Error('Invalid SQLite data')
  return result
 }
-function persist(data,restore=false){
+// Schema order is shared with schema.sql. JSON fields contain only unrecognized backup metadata.
+const tableNames=['Projects','ShootingDays','Locations','LocationVisits','Cameras','ShotTypes','Takes','Drafts','Settings']
+const sqlKey=(...parts)=>JSON.stringify(parts)
+const extras=obj=>Object.keys(obj).length?JSON.stringify(obj):null
+const flag=v=>v==null?null:Number(!!v)
+function relational(input){
+ const sets=Object.fromEntries(tableNames.map(k=>[k,new Map()]))
+ function add(table,...cols){
+  const id=cols[0]
+  if(typeof id!=='string'||!id||sets[table].has(id))throw Error('Invalid or repeated '+table+' ID')
+  sets[table].set(id,JSON.stringify(cols))
+ }
+ const {version,projects,drafts,current,start,carry,remind,remindAt,reminded,saved,lastBackup,...other}=input
+ if(version!==1||!Array.isArray(projects)||!drafts||typeof drafts!=='object'||Array.isArray(drafts)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start))throw Error('Invalid project data')
+ add('Settings','app',current||null,start,flag(carry)||0,flag(remind),remindAt,reminded,saved,lastBackup,extras(other))
+ projects.forEach(({id,name,production,director,dop,arch,sample,cameras=[],days,...more},i)=>{
+  add('Projects',id,i,name,production,director,dop,+!!arch,+!!sample,extras(more))
+  const camera=(label,pos=null)=>{
+   const cid=sqlKey(id,label)
+   if(!sets.Cameras.has(cid))add('Cameras',cid,id,label,pos)
+   return cid
+  }
+  cameras.forEach((v,n)=>camera(v,n))
+  days.forEach(({date,by,location,visits,takes,...info},j)=>{
+   if(!validShootingDate(date))throw Error('Invalid date')
+   const did=sqlKey(id,date)
+   add('ShootingDays',did,id,j,date,by,extras(info))
+   const stops=visits?.length?visits:[{name:location||'',at:null}]
+   stops.forEach(({name,at,...v},n)=>{
+    const lid=sqlKey(id,name)
+    if(!sets.Locations.has(lid))add('Locations',lid,id,name)
+    add('LocationVisits',sqlKey(did,n),id,did,lid,n,at,extras(v))
+   })
+   takes.forEach(({id:tid,visit=0,camera:cam,type,scene,take,card,clip,desc,notes,time,...t},n)=>{
+    if(type&&!sets.ShotTypes.has(type))add('ShotTypes',type,type)
+    add('Takes',tid,id,did,sqlKey(did,visit),camera(cam),type||null,n,scene,take,card,clip,desc,notes,time,extras(t))
+   })
+  })
+ })
+ for(const [k,{scene,take,camera,card,clip,type,desc,notes,...other}] of Object.entries(drafts)){
+  const [pid,date,tid]=k.split(':'),did=sqlKey(pid,date)
+  add('Drafts',k,sets.Projects.has(pid)?pid:null,sets.ShootingDays.has(did)?did:null,
+   sets.Takes.has(tid)?tid:null,scene,take,camera,card,clip,type,desc,notes,extras(other))
+ }
+ return sets
+}
+function materialize(tables){
+ const sorted=(table,col)=>tables[table].slice().sort((a,b)=>a[col]-b[col])
+ const project=new Map(),days=new Map(),visits=new Map(),cameras=new Map(),drafts={}
+ const places=new Map(tables.Locations.map(([id,p,name])=>[id,name]))
+ const types=new Map(tables.ShotTypes)
+ for(const [id,i,name,production,director,dop,arch,sample,other] of sorted('Projects',1)){
+  project.set(id,{...JSON.parse(other),id,name,production,director,dop,arch:!!arch,sample:!!sample,cameras:[],days:[]})
+ }
+ for(const [id,p,i,date,by,other] of sorted('ShootingDays',2)){
+  const day={...JSON.parse(other),date,by,visits:[],takes:[]}
+  project.get(p).days.push(day);days.set(id,day)
+ }
+ for(const [id,p,d,l,i,at,other] of sorted('LocationVisits',4)){
+  const day=days.get(d),name=places.get(l)
+  day.visits.push({...JSON.parse(other),name,at});day.location=name;visits.set(id,i)
+ }
+ for(const [id,p,name,pos] of sorted('Cameras',3)){
+  cameras.set(id,name)
+  if(pos!==null)project.get(p).cameras.push(name)
+ }
+ for(const [id,p,d,v,c,s,i,scene,take,card,clip,desc,notes,time,other] of sorted('Takes',6)){
+  days.get(d).takes.push({...JSON.parse(other),id,visit:visits.get(v),camera:cameras.get(c),type:types.get(s),scene,take,card,clip,desc,notes,time})
+ }
+ for(const [id,p,d,t,scene,take,camera,card,clip,type,desc,notes,other] of tables.Drafts){
+  Object.defineProperty(drafts,id,{enumerable:true,writable:true,configurable:true,value:{...JSON.parse(other),scene,take,camera,card,clip,type,desc,notes}})
+ }
+ const [,current,start,carry,remind,remindAt,reminded,saved,lastBackup,other]=tables.Settings[0]
+ return {...JSON.parse(other),version:1,current:current||'',start,carry:!!carry,remind:remind===null?undefined:!!remind,remindAt,reminded,saved,lastBackup,projects:[...project.values()],drafts}
+}
+function verifyRows(tables){
+ const data=materialize(tables),check=relational(data)
+ for(const t of tableNames){
+  if(tables[t].length!==check[t].size||tables[t].some(row=>check[t].get(row[0])!==JSON.stringify(row)))throw Error('Inconsistent '+t)
+ }
+ return data
+}
+function persist(data,restore=false,backup=false){
  if(!nativeStore){localStorage.setItem(key,JSON.stringify(data));return}
  if(storageError)throw Error('Read failed')
- const next=records(data),writes=[],deletes=[]
- for(const [k,v] of next)if(restore||committed.get(k)!==v)writes.push([k,v])
- for(const k of committed.keys())if(!next.has(k))deletes.push(k)
- if(!writes.length&&!deletes.length)return
- if(!nativeStore.commitRows(JSON.stringify({revision,writes,deletes,restore,count:next.size})))throw Error('SQLite save failed')
- revision++
- committed=next
+ const next=relational(data),patch={revision,restore,backup}
+ if(!revision||restore)verifyRows(Object.fromEntries(tableNames.map(t=>[t,[...next[t].values()].map(v=>JSON.parse(v))])))
+ for(const t of tableNames){
+  const prev=committed[t]||new Map(),remove=[],writes=[]
+  // Delete changed keys before re-inserting, so reordered rows never collide.
+  const all=restore||t==='Settings'
+  for(const [id,v] of prev)if(all||next[t].get(id)!==v)remove.push(id)
+  for(const [id,v] of next[t])if(all||prev.get(id)!==v)writes.push(JSON.parse(v))
+  patch[t]={remove,writes}
+ }
+ if(!nativeStore.commitRows(JSON.stringify(patch)))throw Error('SQLite save failed')
+ revision++;committed=next
 }
 function loadStore(){
  if(!nativeStore)return JSON.parse(localStorage.getItem(key))||blank()
  const result=JSON.parse(nativeStore.readRows())
- if(!Number.isSafeInteger(result.revision)||result.revision<0||!Array.isArray(result.rows))throw Error('Invalid database')
+ if(!Number.isSafeInteger(result.revision)||result.revision<0)throw Error('Invalid database')
  revision=result.revision
- committed=new Map(result.rows)
- if(revision)return assemble(committed)
- if(committed.size)throw Error('Unexpected uncommitted rows')
- const old=localStorage.getItem(key)
- const input=old===null?blank():JSON.parse(old)
- // Validate reconstruction before the first write. Leave the legacy copy untouched.
- assemble(records(input))
+ if(revision){
+  const data=verifyRows(result)
+  committed=relational(data)
+  return data
+ }
+ if(tableNames.some(t=>result[t].length))throw Error('Unexpected uncommitted rows')
+ const previous=result.legacy?null:localStorage.getItem(key)
+ const input=result.legacy?assemble(new Map(result.legacy)):previous===null?blank():JSON.parse(previous)
  persist(input,true)
  return input
 }
 try{db=loadStore()}catch{locked=true;storageError=!!nativeStore}
-
-function save(){const previous=db.saved;db.saved=Date.now();try{if(locked)throw Error();persist(db);$('warn').textContent='';return true}catch{db.saved=previous;$('warn').innerHTML='Local save failed. Keep the app open. Back up before closing. '+btn('Backup',backup)+btn('Retry',()=>{if(locked)notice('Storage unavailable');else if(save())notice('Changes saved')});return false}}
+function save(backupRequested=false){const previous=db.saved;db.saved=Date.now();try{if(locked)throw Error();persist(db,false,backupRequested===true);$('warn').textContent='';return true}catch{db.saved=previous;$('warn').innerHTML='Local save failed. Keep the app open. Back up before closing. '+btn('Backup',backup)+btn('Retry',()=>{if(locked)notice('Storage unavailable');else if(save())notice('Changes saved')});return false}}
 function notice(msg,f){clearTimeout(timer);$('toast').innerHTML=e(msg)+(f?btn('Undo',()=>{f();$('toast').innerHTML=''}):'');timer=setTimeout(()=>$('toast').innerHTML='',f?9000:3000)}
 function sheet(title,html,style=''){pop.className=style;pop.innerHTML='<header><h2 class=grow>'+e(title)+'</h2>'+btn('✕',()=>pop.close(),'plain','Close')+'</header><div class=stack>'+html+'</div>';if(!pop.open)pop.showModal();pop.scrollTop=0}
 const day=(t=Date.now(),start=db.start)=>new Date(t+(330-60*Number(start.slice(0,2))-Number(start.slice(3)))*60000).toISOString().slice(0,10),date=d=>new Date(d+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),time=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'})
@@ -600,7 +687,7 @@ async function savePDF(project,batches,filtered,name){
  async function shareFile(){
  try{await navigator.share({files:[file],title:name})}catch(err){status(err.name==='AbortError'?'Share cancelled.':'Sharing unavailable on this device.')}
  }
- const help='If no file appears, download FinalTake-2.0.5-ui.9.html and open it in Chrome or Edge. The preview may restrict file saving.'
+ const help='If no file appears, download FinalTake-2.0.5-ui.10.html and open it in Chrome or Edge. The preview may restrict file saving.'
  sheet('PDF preview','<b style="overflow-wrap:anywhere">'+e(name)+'</b>'+
  (picker?btn('Save PDF as…',saveAs,'primary pdfSave'):'')+
  '<a id=pdfLink class="pdfSave '+(picker?'':'primary')+'" href="'+url+'" download="'+e(name)+'">'+(picker?'Download a copy':'Download PDF')+'</a>'+
@@ -726,9 +813,9 @@ function settings(){
  function toggle(k,label){return btn(db[k]?'On':'Off',()=>{db[k]=!db[k];save();settings()},'switch '+(db[k]?'active':''),label+(db[k]?' on':' off'))}
  function changeTime(k,label){sheet(label,'<label>Time · IST<input type=time id=setTime value="'+e(db[k]||'20:00')+'"></label>'+btn('Save time',()=>{let v=$('setTime').value;if(!v)return;db[k]=v;save();if(k==='start'&&p){today=day();r=ensure()}settings()},'primary'))}
  let bad=locked||$('warn').textContent
- mount(topbar('Settings')+'<div class="green row">'+glyph('shield')+'<div class=grow><strong>'+(bad?'Local save unavailable':(nativeStore?'Auto-save is on · SQLite':'Auto-save is on'))+'</strong><div>'+(bad?'Download a backup now':db.saved?'Saved on this device at '+time(db.saved):'Stored on this device')+'</div></div></div><h2>Shooting day</h2><div class=panel>'+item('clock','Start time','New daily report · IST',btn(clock(db.start)+' ›',()=>changeTime('start','Shooting day starts'),'plain'))+item('report','Carry forward details','Keep the same location and report preparer for the next day.',toggle('carry','Carry forward details'))+'</div><h2>Backup & restore</h2><div class=panel>'+item('name','Last backup requested',db.lastBackup?date(day(db.lastBackup,'00:00'))+' · '+time(db.lastBackup):'No backup requested yet')+btn(glyph('backup')+'Back up all projects',backup,'primary wide centerBtn')+btn(item('backup','Restore from backup','Choose a FinalTake backup file.','›'),restore,'wide plain')+item('bell','Daily backup reminder',btn(clock(db.remindAt||'20:00')+' IST ›',()=>changeTime('remindAt','Daily reminder'),'plain'),toggle('remind','Daily reminder'))+'</div><p class=muted>Reminders appear while the app is open. Auto-save is local. Keep a backup elsewhere. Backup files are unencrypted.</p><h2>About</h2><div class=panel>'+item('take','FinalTake','From Action to Edit. · Preview 2.0.5-ui.9')+'</div>'+(p?nav():btn('My Projects',()=>projects())),'Settings')
+ mount(topbar('Settings')+'<div class="green row">'+glyph('shield')+'<div class=grow><strong>'+(bad?'Local save unavailable':(nativeStore?'Auto-save is on · Relational SQLite':'Auto-save is on'))+'</strong><div>'+(bad?'Download a backup now':db.saved?'Saved on this device at '+time(db.saved):'Stored on this device')+'</div></div></div><h2>Shooting day</h2><div class=panel>'+item('clock','Start time','New daily report · IST',btn(clock(db.start)+' ›',()=>changeTime('start','Shooting day starts'),'plain'))+item('report','Carry forward details','Keep the same location and report preparer for the next day.',toggle('carry','Carry forward details'))+'</div><h2>Backup & restore</h2><div class=panel>'+item('name','Last backup requested',db.lastBackup?date(day(db.lastBackup,'00:00'))+' · '+time(db.lastBackup):'No backup requested yet')+btn(glyph('backup')+'Back up all projects',backup,'primary wide centerBtn')+btn(item('backup','Restore from backup','Choose a FinalTake backup file.','›'),restore,'wide plain')+item('bell','Daily backup reminder',btn(clock(db.remindAt||'20:00')+' IST ›',()=>changeTime('remindAt','Daily reminder'),'plain'),toggle('remind','Daily reminder'))+'</div><p class=muted>Reminders appear while the app is open. Auto-save is local. Keep a backup elsewhere. Backup files are unencrypted.</p><h2>About</h2><div class=panel>'+item('take','FinalTake','From Action to Edit. · Preview 2.0.5-ui.10')+'</div>'+(p?nav():btn('My Projects',()=>projects())),'Settings')
 }
-function backup(){download('FinalTake-'+day()+'.json','application/json',JSON.stringify(db));db.lastBackup=Date.now();save();if(page==='Settings'&&!pop.open)settings();notice('Backup requested · Check the saved file')}
+function backup(){download('FinalTake-'+day()+'.json','application/json',JSON.stringify(db));db.lastBackup=Date.now();save(true);if(page==='Settings'&&!pop.open)settings();notice('Backup requested · Check the saved file')}
 function remindBackup(){
  if(!db.remind||!p||pop.open||document.hidden||page==='form')return
  let now=Date.now(),id=day(now,'00:00')

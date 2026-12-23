@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Path "$work\classes" -Force | Out-Null
 Push-Location $work
 try {
     $manifest=Get-Content "$s\AndroidManifest.xml" -Raw
-    $manifest.Replace(('$'+'{appLabel}'),'FinalTake').Replace('<manifest ','<manifest package="com.neelpenmetsa.editreport.preview" android:versionName="2.0.5-ui.9" android:versionCode="9" ') | Set-Content AndroidManifest.xml -Encoding utf8
+    $manifest.Replace(('$'+'{appLabel}'),'FinalTake').Replace('<manifest ','<manifest package="com.neelpenmetsa.editreport.preview" android:versionName="2.0.5-ui.10" android:versionCode="10" ') | Set-Content AndroidManifest.xml -Encoding utf8
     Invoke-AndroidTool "$b\aapt2.exe" compile --dir "$s\res" -o res.zip
     Invoke-AndroidTool "$b\aapt2.exe" link -I $android --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 -A "$s\assets" -o unsigned.apk res.zip
     $pkg="$s\java\com\neelpenmetsa\editreport"
@@ -29,6 +29,6 @@ try {
     Invoke-AndroidTool "$b\zipalign.exe" -c 4 signed.apk
     Invoke-AndroidTool "$j\jar.exe" xf signed.apk assets/EditReport.html
     if((Get-FileHash assets/EditReport.html).Hash -ne (Get-FileHash "$s\assets\EditReport.html").Hash){throw 'HTML verification failed'}
-    Copy-Item signed.apk "$PSScriptRoot\FinalTake-2.0.5-ui.9.apk"
-    Write-Output "Verified $PSScriptRoot\FinalTake-2.0.5-ui.9.apk"
+    Copy-Item signed.apk "$PSScriptRoot\FinalTake-2.0.5-ui.10.apk"
+    Write-Output "Verified $PSScriptRoot\FinalTake-2.0.5-ui.10.apk"
 } finally {Pop-Location}
