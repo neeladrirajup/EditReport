@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.9.2' }
+android {
+    namespace 'com.neelpenmetsa.editreport'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.neelpenmetsa.editreport.preview'
+        minSdk 26
+        targetSdk 35
+        versionCode 7
+        versionName '2.0.5-ui.7'
+    }
+}
