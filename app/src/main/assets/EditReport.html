@@ -215,8 +215,88 @@ let actions=[],bind=f=>actions.push(f)-1
 function btn(label,f,c='',title=''){return '<button type=button class="'+c+'" '+(title?'aria-label="'+e(title)+'"':'')+' onclick="actions['+bind(f)+']()">'+label+'</button>'}
 const img='<img alt="" src="'+logo+'">', blank=()=>({version:1,projects:[],current:'',start:'06:00',carry:true,drafts:{}})
 let db=blank(),p,r,page='home',filter='',draftKey='',timer,locked=false
-try{db=JSON.parse(localStorage.getItem(key))||db}catch{locked=true}
-function save(){const previous=db.saved;db.saved=Date.now();try{if(locked)throw Error();localStorage.setItem(key,JSON.stringify(db));$('warn').textContent='';return true}catch{db.saved=previous;$('warn').innerHTML='Local save failed. Keep the app open. Back up before closing. '+btn('Backup',backup)+btn('Retry',()=>{if(locked)notice('Storage unavailable');else if(save())notice('Changes saved')});return false}}
+// Keep the old key and WebView origin stable for upgrades from EditReport.
+const nativeStore=window.FinalTakeDB
+let revision=0, committed=new Map(), storageError=false
+function records(data){
+ const rows=new Map()
+ const put=(path,value)=>rows.set(path,JSON.stringify(value))
+ const {projects,drafts,...prefs}=data
+ if(data.version!==1||!Array.isArray(projects)||!drafts||typeof drafts!=='object'||Array.isArray(drafts)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.start))throw Error('Invalid project store')
+ put('settings',prefs)
+ put('projects',projects.length)
+ put('drafts',Object.keys(drafts))
+ for(const k of Object.keys(drafts))put('draft/'+k,drafts[k])
+ projects.forEach(({days,...project},i)=>{
+  const path='projects/'+i
+  put(path,[project,days.length])
+  days.forEach(({takes,...day},j)=>{
+   const prefix=path+'/days/'+j
+   put(prefix,[day,takes.length])
+   takes.forEach((take,k)=>put(prefix+'/takes/'+k,take))
+  })
+ })
+ return rows
+}
+function assemble(rows){
+ const left=new Map(rows)
+ function get(path){
+  const value=left.get(path)
+  left.delete(path)
+  return JSON.parse(value)
+ }
+ function list(n,read){
+  if(!Number.isSafeInteger(n)||n<0||n>left.size)throw Error('Incomplete SQLite data')
+  return Array.from({length:n},(_,i)=>read(i))
+ }
+ const prefs=get('settings')
+ const projects=list(get('projects'),i=>{
+  const path='projects/'+i
+  const [project,count]=get(path)
+  const days=list(count,j=>{
+   const prefix=path+'/days/'+j
+   const [day,size]=get(prefix)
+   return {...day,takes:list(size,k=>get(prefix+'/takes/'+k))}
+  })
+  return {...project,days}
+ })
+ const drafts={}
+ for(const k of get('drafts'))Object.defineProperty(drafts,k,{value:get('draft/'+k),enumerable:true,writable:true,configurable:true})
+ if(left.size)throw Error('Unexpected SQLite records')
+ const result={...prefs,projects,drafts}
+ const check=records(result)
+ if(rows.size!==check.size||Array.from(check).some(([k,v])=>rows.get(k)!==v))throw Error('Invalid SQLite data')
+ return result
+}
+function persist(data,restore=false){
+ if(!nativeStore){localStorage.setItem(key,JSON.stringify(data));return}
+ if(storageError)throw Error('Read failed')
+ const next=records(data),writes=[],deletes=[]
+ for(const [k,v] of next)if(restore||committed.get(k)!==v)writes.push([k,v])
+ for(const k of committed.keys())if(!next.has(k))deletes.push(k)
+ if(!writes.length&&!deletes.length)return
+ if(!nativeStore.commitRows(JSON.stringify({revision,writes,deletes,restore,count:next.size})))throw Error('SQLite save failed')
+ revision++
+ committed=next
+}
+function loadStore(){
+ if(!nativeStore)return JSON.parse(localStorage.getItem(key))||blank()
+ const result=JSON.parse(nativeStore.readRows())
+ if(!Number.isSafeInteger(result.revision)||result.revision<0||!Array.isArray(result.rows))throw Error('Invalid database')
+ revision=result.revision
+ committed=new Map(result.rows)
+ if(revision)return assemble(committed)
+ if(committed.size)throw Error('Unexpected uncommitted rows')
+ const old=localStorage.getItem(key)
+ const input=old===null?blank():JSON.parse(old)
+ // Validate reconstruction before the first write. Leave the legacy copy untouched.
+ assemble(records(input))
+ persist(input,true)
+ return input
+}
+try{db=loadStore()}catch{locked=true;storageError=!!nativeStore}
+
+function save(){const previous=db.saved;db.saved=Date.now();try{if(locked)throw Error();persist(db);$('warn').textContent='';return true}catch{db.saved=previous;$('warn').innerHTML='Local save failed. Keep the app open. Back up before closing. '+btn('Backup',backup)+btn('Retry',()=>{if(locked)notice('Storage unavailable');else if(save())notice('Changes saved')});return false}}
 function notice(msg,f){clearTimeout(timer);$('toast').innerHTML=e(msg)+(f?btn('Undo',()=>{f();$('toast').innerHTML=''}):'');timer=setTimeout(()=>$('toast').innerHTML='',f?9000:3000)}
 function sheet(title,html,style=''){pop.className=style;pop.innerHTML='<header><h2 class=grow>'+e(title)+'</h2>'+btn('✕',()=>pop.close(),'plain','Close')+'</header><div class=stack>'+html+'</div>';if(!pop.open)pop.showModal();pop.scrollTop=0}
 const day=(t=Date.now(),start=db.start)=>new Date(t+(330-60*Number(start.slice(0,2))-Number(start.slice(3)))*60000).toISOString().slice(0,10),date=d=>new Date(d+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}),time=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'})
@@ -406,7 +486,7 @@ function validShootingDate(value){
 function restore(){pop.close();$('reader').value='';$('reader').click()}
 $('reader').onchange=async ev=>{try{let data=JSON.parse(await ev.target.files[0].text());if(data.version!==1||!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.start)||!Array.isArray(data.projects)||typeof data.drafts!=='object'||!data.drafts)throw Error()
 for(let x of data.projects){if(!x.id||!x.name||!Array.isArray(x.days)||typeof x.name!=='string')throw Error();for(let d of x.days){if(d.visits!==undefined&&(!Array.isArray(d.visits)||d.visits.some(v=>!v||typeof v.name!=='string'||(v.at!==null&&!Number.isFinite(v.at)))))throw Error();if(!validShootingDate(d.date))return notice('Invalid shooting date in backup. Projects unchanged.');if(!Array.isArray(d.takes)||d.takes.some(t=>['scene','camera','card','clip','take','id'].some(k=>typeof t[k]!=='string')))throw Error()}}
-sheet('Restore '+data.projects.length+' projects?', 'This replaces all current projects. Download a backup first.'+btn('Download current backup',backup)+btn('Cancel',()=>pop.close())+btn('Replace and restore',()=>{try{localStorage.setItem(key,JSON.stringify(data))}catch{return alert('Storage unavailable. Restore cancelled.')}locked=false;$('warn').textContent='';db=data;today=day();start()},'danger'))}catch{notice('Invalid FinalTake backup')}}
+sheet('Restore '+data.projects.length+' projects?', 'This replaces all current projects. Download a backup first.'+btn('Download current backup',backup)+btn('Cancel',()=>pop.close())+btn('Replace and restore',()=>{try{persist(data,true)}catch{return alert('Storage unavailable. Restore cancelled.')}locked=false;$('warn').textContent='';db=data;today=day();start()},'danger'))}catch{notice('Invalid FinalTake backup')}}
 const cols=['Scene','Take','Clip','Card','Camera','Shot Type','Description','Comments','Time'],row=t=>[t.scene,t.take,t.clip,t.card,t.camera,t.type,t.desc,t.notes||'',t.time]
 function download(name,mime,data,share=false){let file=new File([data],name,{type:mime})
 if(window.Device){let fr=new FileReader();fr.onload=()=>Device.write(name,mime,fr.result.split(',')[1],share);fr.readAsDataURL(file);return}
@@ -520,7 +600,7 @@ async function savePDF(project,batches,filtered,name){
  async function shareFile(){
  try{await navigator.share({files:[file],title:name})}catch(err){status(err.name==='AbortError'?'Share cancelled.':'Sharing unavailable on this device.')}
  }
- const help='If no file appears, download FinalTake-2.0.5-ui.8.html and open it in Chrome or Edge. The preview may restrict file saving.'
+ const help='If no file appears, download FinalTake-2.0.5-ui.9.html and open it in Chrome or Edge. The preview may restrict file saving.'
  sheet('PDF preview','<b style="overflow-wrap:anywhere">'+e(name)+'</b>'+
  (picker?btn('Save PDF as…',saveAs,'primary pdfSave'):'')+
  '<a id=pdfLink class="pdfSave '+(picker?'':'primary')+'" href="'+url+'" download="'+e(name)+'">'+(picker?'Download a copy':'Download PDF')+'</a>'+
@@ -567,7 +647,7 @@ return new Blob([...body,new Uint8Array([...dir,80,75,5,6,0,0,0,0,5,0,5,0,...int
 let today=day()
 function rollover(){if(p&&day()!==today){let prev=today;today=day();ensure();if(r.date===prev&&page!=='form'){openProject(p);notice('New shooting day')}else notice('New day available · Current report unchanged')}}
 setInterval(rollover,10000);window.addEventListener('focus',rollover);document.addEventListener('visibilitychange',rollover)
-window.addEventListener('storage',ev=>{if(ev.key===key){locked=true;$('warn').textContent='Changed in another tab. Reload before editing.'}})
+window.addEventListener('storage',ev=>{if(!nativeStore&&ev.key===key){locked=true;$('warn').textContent='Changed in another tab. Reload before editing.'}})
 
 icons.Projects=fieldPaths.name
 Object.assign(fieldPaths,{filter:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',down:'M6 9l6 6 6-6',backup:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',bell:'M3 17h18l-2-4v-3a7 7 0 0 0-14 0v3zM10 20q2 3 4 0',shield:'M12 2L3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6'})
@@ -646,7 +726,7 @@ function settings(){
  function toggle(k,label){return btn(db[k]?'On':'Off',()=>{db[k]=!db[k];save();settings()},'switch '+(db[k]?'active':''),label+(db[k]?' on':' off'))}
  function changeTime(k,label){sheet(label,'<label>Time · IST<input type=time id=setTime value="'+e(db[k]||'20:00')+'"></label>'+btn('Save time',()=>{let v=$('setTime').value;if(!v)return;db[k]=v;save();if(k==='start'&&p){today=day();r=ensure()}settings()},'primary'))}
  let bad=locked||$('warn').textContent
- mount(topbar('Settings')+'<div class="green row">'+glyph('shield')+'<div class=grow><strong>'+(bad?'Local save unavailable':'Auto-save is on')+'</strong><div>'+(bad?'Download a backup now':db.saved?'Saved on this device at '+time(db.saved):'Stored on this device')+'</div></div></div><h2>Shooting day</h2><div class=panel>'+item('clock','Start time','New daily report · IST',btn(clock(db.start)+' ›',()=>changeTime('start','Shooting day starts'),'plain'))+item('report','Carry forward details','Keep the same location and report preparer for the next day.',toggle('carry','Carry forward details'))+'</div><h2>Backup & restore</h2><div class=panel>'+item('name','Last backup requested',db.lastBackup?date(day(db.lastBackup,'00:00'))+' · '+time(db.lastBackup):'No backup requested yet')+btn(glyph('backup')+'Back up all projects',backup,'primary wide centerBtn')+btn(item('backup','Restore from backup','Choose a FinalTake backup file.','›'),restore,'wide plain')+item('bell','Daily backup reminder',btn(clock(db.remindAt||'20:00')+' IST ›',()=>changeTime('remindAt','Daily reminder'),'plain'),toggle('remind','Daily reminder'))+'</div><p class=muted>Reminders appear while the app is open. Auto-save is local. Keep a backup elsewhere. Backup files are unencrypted.</p><h2>About</h2><div class=panel>'+item('take','FinalTake','From Action to Edit. · Preview 2.0.5-ui.8')+'</div>'+(p?nav():btn('My Projects',()=>projects())),'Settings')
+ mount(topbar('Settings')+'<div class="green row">'+glyph('shield')+'<div class=grow><strong>'+(bad?'Local save unavailable':(nativeStore?'Auto-save is on · SQLite':'Auto-save is on'))+'</strong><div>'+(bad?'Download a backup now':db.saved?'Saved on this device at '+time(db.saved):'Stored on this device')+'</div></div></div><h2>Shooting day</h2><div class=panel>'+item('clock','Start time','New daily report · IST',btn(clock(db.start)+' ›',()=>changeTime('start','Shooting day starts'),'plain'))+item('report','Carry forward details','Keep the same location and report preparer for the next day.',toggle('carry','Carry forward details'))+'</div><h2>Backup & restore</h2><div class=panel>'+item('name','Last backup requested',db.lastBackup?date(day(db.lastBackup,'00:00'))+' · '+time(db.lastBackup):'No backup requested yet')+btn(glyph('backup')+'Back up all projects',backup,'primary wide centerBtn')+btn(item('backup','Restore from backup','Choose a FinalTake backup file.','›'),restore,'wide plain')+item('bell','Daily backup reminder',btn(clock(db.remindAt||'20:00')+' IST ›',()=>changeTime('remindAt','Daily reminder'),'plain'),toggle('remind','Daily reminder'))+'</div><p class=muted>Reminders appear while the app is open. Auto-save is local. Keep a backup elsewhere. Backup files are unencrypted.</p><h2>About</h2><div class=panel>'+item('take','FinalTake','From Action to Edit. · Preview 2.0.5-ui.9')+'</div>'+(p?nav():btn('My Projects',()=>projects())),'Settings')
 }
 function backup(){download('FinalTake-'+day()+'.json','application/json',JSON.stringify(db));db.lastBackup=Date.now();save();if(page==='Settings'&&!pop.open)settings();notice('Backup requested · Check the saved file')}
 function remindBackup(){
@@ -658,4 +738,6 @@ function remindBackup(){
 setInterval(remindBackup,30000)
 
 
-start();</script></html>
+if(storageError){
+ mount('<h1>FinalTake</h1><p>Unable to open or migrate the project database. No projects were replaced. Keep the app installed, check available storage and retry.</p>'+btn('Retry',()=>location.reload(),'primary'),'recovery')
+}else start();</script></html>

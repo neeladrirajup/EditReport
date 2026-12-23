@@ -1,5 +1,8 @@
 name: Build FinalTake debug APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [sqlite-preview]
 permissions:
   contents: read
 jobs:
@@ -16,8 +19,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - run: gradle :app:assembleDebug
+      - run: gradle -PisolatedTest :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: FinalTake-debug
+          name: FinalTake-SQLite-test
           path: app/build/outputs/apk/debug/app-debug.apk

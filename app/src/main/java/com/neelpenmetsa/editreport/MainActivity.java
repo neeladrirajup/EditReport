@@ -12,6 +12,7 @@ import java.io.*;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private TakeStore store;
     private ValueCallback<Uri[]> picker;
     private byte[] pending;
     private boolean share;
@@ -64,12 +65,19 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(),"Device");
+        store = new TakeStore(getApplicationContext());
+        web.addJavascriptInterface(store,"FinalTakeDB");
         try(BufferedReader b=new BufferedReader(new InputStreamReader(getAssets().open("EditReport.html"),"UTF-8"))){
             StringBuilder page=new StringBuilder();
             String line;
             while((line=b.readLine())!=null)page.append(line).append('\n');
             web.loadDataWithBaseURL("https://editreport.invalid/",page.toString(),"text/html","utf-8",null);
         }catch(IOException err){note("Unable to open FinalTake");}
+    }
+    @Override protected void onDestroy(){
+        if(web!=null) web.destroy();
+        if(store!=null) store.close();
+        super.onDestroy();
     }
     public class Bridge {
         @JavascriptInterface public void write(String name,String mime,String data,boolean send){
