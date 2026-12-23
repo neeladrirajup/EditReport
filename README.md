@@ -1,21 +1,20 @@
-# FinalTake
+# FinalTake • SQLite preview
 
 *From Action to Edit.*
 
-**[Download FinalTake for Android · 2.0.5-ui.8 (APK)](https://raw.githubusercontent.com/neeladrirajup/EditReport/main/installer/FinalTake-2.0.5-ui.8.apk)**
+This branch uses Android SQLiteOpenHelper. The HTML preview continues to use browser storage. The public installer on main predates this change.
 
-Log scenes, takes, cameras, cards, clips and notes on set. Export shooting reports as PDF, Excel or CSV. Projects are stored locally on your device.
+## Android testing
 
-## Install on Android 8.0 or newer
+Run `gradle -PisolatedTest :app:assembleDebug` or download the FinalTake-SQLite-test artifact from the branch's Actions run. The separate test app cannot access existing projects. Back up all projects in the old app, keep the old app installed, then restore the JSON in the test app. Confirm Settings shows SQLite, verify project and take counts and check that new takes persist after a restart. Keep an independent backup before uninstalling any build.
 
-1. Open the download link on your Android phone or tablet. If GitHub shows a file page, choose **Download raw file**.
-2. Open **Files → Downloads** and tap **FinalTake-2.0.5-ui.8.apk**.
-3. If prompted, allow installation from your browser or file manager only if you trust the download. Tap **Install** or **Update**. Turn off that permission afterward.
-4. Open **FinalTake** and choose **Create New Project** or **Explore sample projects**.
+For an in-place migration, build without the isolatedTest property and use the original signing identity and application ID. On first launch the app imports the existing editreport1 store in one transaction, checks the written records, and leaves the original copy intact. Once initialized, SQLite is authoritative. The old copy is not kept in sync. Backups remain unencrypted version 1 JSON.
 
-This is a debug-signed test build. Back up your projects through Settings before updating. Earlier compatible previews can update in place. The original EditReport app has separate storage. If Android reports a conflict, keep your existing app installed until you have verified your backup. Backup files contain unencrypted project data.
+## Storage design
 
-[Check the APK SHA-256](installer/FinalTake-2.0.5-ui.8.apk.sha256) · [Download the HTML preview](https://raw.githubusercontent.com/neeladrirajup/EditReport/main/installer/FinalTake-2.0.5-ui.8.html)
+The private finaltake.db contains a state revision and records for settings, projects, days, individual takes and drafts. Child records use ordinal paths to preserve order and duplicate names. Deleting a middle item can change subsequent paths. The UI still holds and compares the whole project model in memory. Only changed records are written in normal saves. Stale writers are rejected. A damaged database blocks startup instead of silently replacing data.
+
+Run `node qa/sqlite.cjs` from the repository root with Node 24 for the SQL and adapter test. This simulates the Java bridge. Native migration, device storage pressure and performance still require Android testing.
 
 ## Build from source
 
