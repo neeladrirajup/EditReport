@@ -1,19 +1,21 @@
-# EditReport
+# FinalTake
 
-**[Download EditReport for Android · 2.0.5-ui.7 (APK)](https://raw.githubusercontent.com/neeladrirajup/EditReport/main/installer/EditReport-2.0.5-ui.7.apk)**
+*From Action to Edit.*
+
+**[Download FinalTake for Android · 2.0.5-ui.8 (APK)](https://raw.githubusercontent.com/neeladrirajup/EditReport/main/installer/FinalTake-2.0.5-ui.8.apk)**
 
 Log scenes, takes, cameras, cards, clips and notes on set. Export shooting reports as PDF, Excel or CSV. Projects are stored locally on your device.
 
 ## Install on Android 8.0 or newer
 
 1. Open the download link on your Android phone or tablet. If GitHub shows a file page, choose **Download raw file**.
-2. Open **Files → Downloads** and tap **EditReport-2.0.5-ui.7.apk**.
+2. Open **Files → Downloads** and tap **FinalTake-2.0.5-ui.8.apk**.
 3. If prompted, allow installation from your browser or file manager only if you trust the download. Tap **Install** or **Update**. Turn off that permission afterward.
-4. Open **EditReport Preview** and choose **Create New Project** or **Explore sample projects**.
+4. Open **FinalTake** and choose **Create New Project** or **Explore sample projects**.
 
 This is a debug-signed test build. Back up your projects through Settings before updating. Earlier compatible previews can update in place. The original EditReport app has separate storage. If Android reports a conflict, keep your existing app installed until you have verified your backup. Backup files contain unencrypted project data.
 
-[Check the APK SHA-256](installer/EditReport-2.0.5-ui.7.apk.sha256) · [HTML preview source](app/src/main/assets/EditReport.html)
+[Check the APK SHA-256](installer/FinalTake-2.0.5-ui.8.apk.sha256) · [Download the HTML preview](https://raw.githubusercontent.com/neeladrirajup/EditReport/main/installer/FinalTake-2.0.5-ui.8.html)
 
 ## Build from source
 

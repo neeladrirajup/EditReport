@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
             String line;
             while((line=b.readLine())!=null)page.append(line).append('\n');
             web.loadDataWithBaseURL("https://editreport.invalid/",page.toString(),"text/html","utf-8",null);
-        }catch(IOException err){note("Unable to open EditReport");}
+        }catch(IOException err){note("Unable to open FinalTake");}
     }
     public class Bridge {
         @JavascriptInterface public void write(String name,String mime,String data,boolean send){
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void printReport(){
             runOnUiThread(()->web.postDelayed(()->{
                 PrintManager mgr=(PrintManager)getSystemService(PRINT_SERVICE);
-                mgr.print("EditReport",web.createPrintDocumentAdapter("EditReport"),new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4.asPortrait()).build());
+                mgr.print("FinalTake",web.createPrintDocumentAdapter("FinalTake"),new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4.asPortrait()).build());
             },300));
         }
     }

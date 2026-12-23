@@ -1,4 +1,4 @@
-name: Build EditReport debug APK
+name: Build FinalTake debug APK
 on: workflow_dispatch
 permissions:
   contents: read
@@ -19,5 +19,5 @@ jobs:
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: EditReport-debug
+          name: FinalTake-debug
           path: app/build/outputs/apk/debug/app-debug.apk
