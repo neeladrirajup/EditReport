@@ -80,6 +80,10 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
     public class Bridge {
+        @JavascriptInterface public void backupDatabase(String name){
+            runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),3));
+        }
         @JavascriptInterface public void write(String name,String mime,String data,boolean send){
             byte[] bytes=Base64.decode(data,Base64.DEFAULT);
             runOnUiThread(()->{
@@ -97,6 +101,12 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int id,int result,Intent data){
         super.onActivityResult(id,result,data);
         Uri u=result==RESULT_OK && data!=null?data.getData():null;
+        if(id==3 && u!=null)new Thread(()->{
+            try{
+                store.exportDatabase(u);
+                runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript("databaseExported()",null);});
+            }catch(Exception e){runOnUiThread(()->note("Could not save database. Check space and the 32 MiB limit."));}
+        }).start();
         if(id==1 && picker!=null){picker.onReceiveValue(u==null?null:new Uri[]{u});picker=null;}
         if(id==2 && pending!=null){
             byte[] bytes=pending;pending=null;

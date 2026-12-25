@@ -1,4 +1,4 @@
-# FinalTake • Relational SQLite preview 2.0.5-ui.10
+# FinalTake • Relational SQLite preview 2.0.5-ui.14
 
 *From Action to Edit.*
 
@@ -6,15 +6,19 @@ This branch uses Android SQLiteOpenHelper. The HTML preview continues to use bro
 
 ## Android testing
 
-Run Build-Preview.ps1 from PowerShell on the original Windows build machine. This offline script uses the existing EditReportTools folder and checks for the preview 8 signing certificate. It does not install anything. Export a backup before installing. This script has not been tested on Windows yet.
+Run Build-Preview.ps1 from PowerShell on the original Windows build machine. This offline script uses the existing EditReportTools folder and checks for the preview 8 signing certificate. It does not install anything. Export a backup before installing. The Windows preview build has been verified. Physical Android testing is pending.
 
 Run `gradle -PisolatedTest :app:assembleDebug` or download the FinalTake-SQLite-test artifact from the branch's Actions run. The separate test app cannot access existing projects. Back up all projects in the old app, keep the old app installed, then restore the JSON in the test app. Confirm Settings shows SQLite, verify project and take counts and check that new takes persist after a restart. Keep an independent backup before uninstalling any build.
 
-For an in-place migration, build without the isolatedTest property and use the original signing identity and application ID. On first launch the app imports the previous SQLite records or the existing editreport1 store in one transaction, checks the written records, and leaves the original copy intact. Once initialized, SQLite is authoritative. The old copy is not kept in sync. Backups remain unencrypted version 1 JSON.
+For an in-place migration, build without the isolatedTest property and use the original signing identity and application ID. After a verified migration, FinalTake removes the old editreport1 browser data. Android saves unencrypted SQLite .db backups up to 32 MiB and can import legacy JSON. The standalone HTML preview uses browser storage and JSON.
+
+## Take planning
+
+Leave Card or Clip blank to mark a take Pending. Enter both to mark it Completed. The log shows progress and filters by status. New Take and Edit Take include a searchable offline grid of 13 illustrated shot types.
 
 ## Storage design
 
-The [schema](app/src/main/assets/schema.sql) creates ten application tables in finaltake.db, schema version 2. Foreign keys are enabled on every Android connection. Use PRAGMA foreign_keys=ON in external tools.
+The [schema](app/src/main/assets/schema.sql) creates eleven application tables in finaltake.db, schema version 4. Foreign keys are enabled on every Android connection. Use PRAGMA foreign_keys=ON in external tools.
 
 | Table | Main relationship |
 |---|---|
@@ -26,10 +30,11 @@ The [schema](app/src/main/assets/schema.sql) creates ten application tables in f
 | ShotTypes | Shot labels used by takes |
 | Takes | One row per take linked to a visit, camera and shot type |
 | Drafts | Unfinished fields, with links to known projects, days and takes |
-| Settings | Active project, preferences, last backup request and write revision |
-| BackupHistory | Migration, restore and backup request events. A request does not confirm a file was written. |
+| Settings | Active project, preferences, last backup time and write revision |
+| BackupHistory | Migration, restore and backup events |
+| Attributes | Typed metadata linked to its owner |
 
-Scene, take, card and clip numbers stay as text. Duplicate card/clip pairs on the same day and camera are rejected. The extra column retains additional attributes from backups. All core fields use named columns. No media files are stored. The UI still reconstructs the full project model in memory. Settings and changed rows are saved together. Parent changes use deferred foreign keys. Stale revisions are refused. On migration from version 1 the old records and state tables are dropped only in the transaction that verifies imported rows. An interrupted upgrade can resume on next launch.
+Scene, take, card and clip numbers stay as text. Duplicate completed card/clip pairs on the same day and camera are rejected. All core fields use named columns. No media files are stored. The UI still reconstructs the full project model in memory. Settings and changed rows are saved together. Parent changes use deferred foreign keys. Stale revisions are refused. On migration from version 1 the old records and state tables are dropped only in the transaction that verifies imported rows. An interrupted upgrade can resume on next launch.
 
 Run `node qa/sqlite.cjs` from the repository root with Node 24 for the SQL and adapter test. This simulates the Java bridge. Native migration, device storage pressure and performance still require Android testing.
 

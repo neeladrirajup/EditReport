@@ -9,6 +9,22 @@ await p.addInitScript(()=>{window.files=[];window.Device={write:(name,mime,data,
 await p.goto(url);if(sample)await click('Explore sample projects')
 await fn({p,ev,l,click,fill,ok,submit})
 }catch(e){console.log(name,e.message.slice(0,210),(await l('body').innerText()).slice(-160));log.push(['BLOCKED',name,e.message.slice(0,140)])}finally{await p.close()}}
+await group('visual',async({p,l,click,ev,ok,submit})=>{
+await l('.fab').click();await l('#shotOpen').click()
+await ok('labels fit',"Array.from(document.querySelectorAll('#shots b')).every(b=>b.getBoundingClientRect().bottom<=b.parentNode.getBoundingClientRect().bottom)");await ok('all shots',"document.querySelectorAll('#shots button').length===13")
+await l('#shotFind').fill('track');await l('#shots button').click()
+await ok('selected',"$('shotOpen').textContent==='Tracking'&&!pop.open")
+await p.reload();await l('.fab').click()
+await ok('draft restored',"$('shotOpen').textContent==='Tracking'")
+await submit();await l('.take-card').first().click();await l('#shotOpen').click()
+await ok('edit selection',"document.querySelector('#shots [aria-pressed=true]').textContent==='Tracking'")
+await ev("$('shots').scrollTop=0");await p.waitForTimeout(350);await p.screenshot({path:'FinalTake-Visual.png'})
+await l('#shotFind').fill('xxx');await ok('empty result',"$('shots').textContent.includes('No matching')")
+await p.keyboard.press('Escape');await p.keyboard.press('Escape')
+await ok('cancel retains selection',"!pop.open&&$('shotOpen').textContent==='Tracking'")
+await p.setViewportSize({width:320,height:580});await l('#shotOpen').click()
+await l('#shots button').last().click();await submit();await ok('last shot saved',"r.takes.at(-1).type==='Plate'")
+})
 await group('project',async({p,ev,l,click,fill,ok,submit})=>{
 await l('.stack button').first().click();await submit();await ok('empty rejected','!!document.querySelector("input:invalid")')
 await fill({name:'Short',production:'Films',director:'Director',dop:'DOP'});await submit();await fill({by:'Kiran',location:'Hyd'});await submit();await ok('created',"p.name==='SHORT'&&r.location==='Hyd'")
@@ -65,7 +81,35 @@ await group('layout',async({p,ev,ok})=>{
 for(let width of [320,393,800,1200]){await p.setViewportSize({width,height:850});for(let f of ['home()','take()','projects()','reports()','settings()']){await ev(f);await ok(width+' '+f,'document.body.scrollWidth<=innerWidth')}}
 })
 
+await group('planning',async({p,l,click,fill,ok,submit,ev})=>{
+await l('.fab').click();await l('#planBtn').click()
+await ok('pending action',"document.querySelector('.actions .primary').textContent==='Save as Pending'")
+await submit()
+await l('.fab').click();await submit()
+await ok('two empty takes',"r.takes.length===7&&document.querySelectorAll('.pending').length===2")
+for(const width of [320,360,393,412,768]){
+ await p.setViewportSize({width,height:820})
+ await ok('right-aligned statuses '+width,`['pending','completed'].every(s=>{
+ const row=document.querySelector('.'+s+' .spec'), badge=row.querySelector('.ftState').getBoundingClientRect(), cam=row.querySelector('.camera-tag').getBoundingClientRect()
+ return Math.abs(row.getBoundingClientRect().right-badge.right)<1 && cam.right<badge.left && badge.top<cam.bottom && badge.bottom>cam.top && badge.right<=innerWidth
+ })`)
+}
+await p.setViewportSize({width:393,height:850})
+await p.reload();await click('Pending 2')
+await ok('filtered after reload',"visible.length===2")
+await l('.take-card').first().click();await fill({card:'001'});await submit()
+await ok('partial pending',"visible.length===2&&!complete(visible[0])")
+await l('.take-card').first().click();await fill({clip:'C099'});await submit()
+await ok('complete leaves filter',"visible.length===1&&$('progressBox').textContent.includes('6 of 7')")
+await click('Completed 6');await ok('complete filter',"visible.length===6&&visible.every(complete)")
+await p.setViewportSize({width:320,height:680})
+await ok('narrow display',"document.documentElement.scrollWidth<=320&&$('progressBox').querySelector('button').getBoundingClientRect().left>0")
+})
 console.log(log.length,log.filter(a=>a[0]==='PASS').length);fs.writeFileSync('results.json',JSON.stringify(log,null,2));await b.close()})()
+
+
+
+
 
 
 

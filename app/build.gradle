@@ -8,7 +8,7 @@ android {
         manifestPlaceholders = [appLabel: project.hasProperty('isolatedTest') ? 'FinalTake SQLite Test' : 'FinalTake']
         minSdk 26
         targetSdk 35
-        versionCode 10
-        versionName '2.0.5-ui.10'
+        versionCode 14
+        versionName '2.0.5-ui.14'
     }
 }
