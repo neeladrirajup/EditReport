@@ -24,7 +24,14 @@ jobs:
       - run: sh bootstrap.sh
       - run: python3 test/sql.py
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test
+      - run: flutter test --update-goldens
+        env:
+          SCREENSHOTS: 'yes'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Flutter-layouts
+          path: flutter_app/test/screens/*.png
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:

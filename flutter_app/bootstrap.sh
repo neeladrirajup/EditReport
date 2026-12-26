@@ -8,4 +8,5 @@ for platform in android ios; do
   if [ ! -d "$platform" ]; then cp -R "$scratch/host/$platform" .; fi
 done
 sed -i.bak 's/android:label="finaltake"/android:label="FinalTake Flutter"/' android/app/src/main/AndroidManifest.xml
+for dir in android/app/src/main/res/mipmap-*; do cp assets/logo.png "$dir/ic_launcher.png"; done
 flutter pub get

@@ -1,0 +1,115 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:finaltake/main.dart';
+import 'package:finaltake/style.dart';
+import 'package:finaltake/store.dart';
+
+void main() {
+  testWidgets('Welcome, visual shots and take editor layouts', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fonts = Platform.environment['FLUTTER_ROOT'];
+    if (fonts != null) {
+      final loader = FontLoader('Roboto');
+      for (final w in ['Regular', 'Bold']) {
+        final font = File(
+          '$fonts/bin/cache/artifacts/material_fonts/Roboto-$w.ttf',
+        );
+        if (font.existsSync())
+          loader.addFont(
+            Future.value(ByteData.sublistView(font.readAsBytesSync())),
+          );
+      }
+      await loader.load();
+    }
+    final dir = Directory.systemTemp.createTempSync();
+    final db = Store(
+      File(dir.path + '/demo.db'),
+      File('assets/schema.sql').readAsStringSync(),
+    );
+    final root = ProviderContainer(overrides: [database.overrideWithValue(db)]);
+    await root.read(records(('project', '')).future);
+    Future<void> render(Widget page, String name) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: root,
+          child: RepaintBoundary(
+            key: ValueKey(name),
+            child: MaterialApp(theme: theme(), home: page),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      if (Platform.environment['SCREENSHOTS'] == 'yes')
+        await expectLater(
+          find.byKey(ValueKey(name)),
+          matchesGoldenFile('screens/$name.png'),
+        );
+    }
+
+    await render(const LogPage(), 'Welcome');
+    await db.project('', ['ONE MINUTE', 'Crescent Films', 'Arjun Rao', 'Ravi']);
+    final p = (await db.rows('SELECT * FROM Projects')).single;
+    await db.day(p['id'], '2026-12-26', 'Kiran', 'Hyderabad');
+    final d = {
+      ...(await db.rows('SELECT * FROM ShootingDays')).single,
+      'location': 'Hyderabad',
+    };
+    final seed = <String, dynamic>{
+      ...d,
+      'projectName': 'ONE MINUTE',
+      'camera': 'A',
+      'card_number': 'A001',
+      'clip_number': 'C004',
+      'scene_number': '08',
+      'take_number': '01',
+      'description': 'Rishi reacts to Ria',
+      'comments': 'Check sound',
+      'shot': 'Reaction',
+    };
+    seed.remove('id');
+    await db.take(p['id'], d['id'], seed);
+    await db.take(p['id'], d['id'], {
+      ...seed,
+      'take_number': '02',
+      'card_number': '',
+      'clip_number': '',
+      'comments': '',
+    });
+    await root.read(records(('take', d['id'] as String)).future);
+    await render(LogPage(project: p, day: d), 'Takes');
+    expect(find.text('1 of 2 completed'), findsOneWidget);
+    await tester.tap(find.text('Pending 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('✓ Completed'), findsNothing);
+    await render(Editor('take', seed, false), 'NewTake');
+    await tester.tap(find.text('Reaction'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select shot type'), findsOneWidget);
+    if (Platform.environment['SCREENSHOTS'] == 'yes')
+      await expectLater(
+        find.byKey(const ValueKey('NewTake')),
+        matchesGoldenFile('screens/Picker.png'),
+      );
+    await tester.tap(find.text('Master'));
+    await tester.pumpAndSettle();
+    expect(find.text('Master'), findsOneWidget);
+    await tester.tap(find.text('Plan take · Clear Card and Clip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save as Pending'), findsOneWidget);
+    tester.view.physicalSize = const Size(320, 660);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await render(LogPage(project: p, day: d), 'Compact');
+    await tester.pumpWidget(const SizedBox());
+    root.dispose();
+    await db.close();
+    dir.deleteSync(recursive: true);
+  });
+}
