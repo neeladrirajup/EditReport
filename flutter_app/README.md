@@ -12,7 +12,7 @@ Use Flutter 3.32.8 with Dart 3.8.1, JDK 17 and an Android SDK configured for Flu
     flutter test
     flutter run
 
-The bootstrap generates stock Android and iOS shells in ignored folders. Android uses com.neelpenmetsa.labs.finaltake and appears as FinalTake Flutter. iOS builds require macOS, Xcode and signing. A debug installer is for testing only. Never commit signing material.
+The bootstrap generates stock Android and iOS shells in ignored folders. Android uses com.neelpenmetsa.labs.classic.finaltake and appears as FinalTake Classic. iOS builds require macOS, Xcode and signing. A debug installer is for testing only. Never commit signing material.
 
 ## Data transfer
 
@@ -28,4 +28,4 @@ Drift uses the existing relational schema, including settings, drafts, history a
 
 ## Before release
 
-Validate Android and iOS builds, fonts for Telugu PDF output, original report layout and large files. Port legacy JSON and older database migration, draft autosave, archive management, deletion and undo, detailed filters, reminders, sample projects, settings, per-camera clip suggestions, sharing and printing. Verify all original UI workflows and data on devices before switching installers. Keep existing Android builds on their current signing identity.
+Validate Android and iOS builds, fonts for Telugu PDF output, original report layout and large files. Port legacy JSON and older database migration, draft autosave, archive management, deletion and undo, detailed filters, reminders, basic settings expansion, per-camera clip suggestions, sharing and printing. Verify all original UI workflows and data on devices before switching installers. Keep existing Android builds on their current signing identity.

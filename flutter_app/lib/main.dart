@@ -584,101 +584,117 @@ class _LogPageState extends ConsumerState<LogPage> {
                     child: Text(action, style: font(16, Colors.white)),
                   ),
                 ),
-              if (take || projects)
-                Row(
-                  children: [
-                    for (int i = 0; i < 4; i++)
-                      Expanded(
-                        child: InkWell(
-                          onTap: () {
-                            if (i == 3) {
-                              setState(() => tab = 3);
-                              return;
-                            }
+              Row(
+                children: [
+                  for (int i = 0; i < 4; i++)
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          if (!projects && !take && i != 3) {
                             setState(() => tab = 0);
                             if (i == 2) {
-                              if (take)
-                                Navigator.popUntil(context, (r) => r.isFirst);
+                              Navigator.popUntil(context, (r) => r.isFirst);
+                            }
+                            if (i == 0 && list.isNotEmpty) {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => LogPage(
+                                    project: project,
+                                    day: list.first,
+                                  ),
+                                ),
+                              );
+                            }
+                            return;
+                          }
+                          if (i == 3) {
+                            setState(() => tab = 3);
+                            return;
+                          }
+                          setState(() => tab = 0);
+                          if (i == 2) {
+                            if (take)
+                              Navigator.popUntil(context, (r) => r.isFirst);
+                            return;
+                          }
+                          if (projects) {
+                            final p = list
+                                .where((x) => x['archived'] == 0)
+                                .firstOrNull;
+                            if (p == null) {
+                              notice('Open an active project first');
                               return;
                             }
-                            if (projects) {
-                              final p = list
-                                  .where((x) => x['archived'] == 0)
-                                  .firstOrNull;
-                              if (p == null) {
-                                notice('Open an active project first');
-                                return;
-                              }
-                              if (i == 0) {
-                                open(p);
-                              } else {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => LogPage(project: p),
-                                  ),
-                                );
-                              }
-                            } else if (i == 1) {
-                              reports();
+                            if (i == 0) {
+                              open(p);
+                            } else {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => LogPage(project: p),
+                                ),
+                              );
                             }
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 55,
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    color:
-                                        i ==
-                                            (settings
-                                                ? 3
-                                                : projects
-                                                ? 2
-                                                : 0)
-                                        ? mint
-                                        : null,
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
-                                  child: Icon(
-                                    [
-                                      Icons.movie_outlined,
-                                      Icons.description_outlined,
-                                      Icons.folder_outlined,
-                                      Icons.tune,
-                                    ][i],
-                                    color: green,
-                                    size: 21,
-                                  ),
+                          } else if (i == 1) {
+                            reports();
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 55,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color:
+                                      i ==
+                                          (settings
+                                              ? 3
+                                              : projects
+                                              ? 2
+                                              : take
+                                              ? 0
+                                              : 1)
+                                      ? mint
+                                      : null,
+                                  borderRadius: BorderRadius.circular(24),
                                 ),
-                                Text(
+                                child: Icon(
                                   [
-                                    'Takes',
-                                    'Reports',
-                                    'Projects',
-                                    'Settings',
+                                    Icons.movie_outlined,
+                                    Icons.description_outlined,
+                                    Icons.folder_outlined,
+                                    Icons.tune,
                                   ][i],
-                                  style: font(
-                                    13,
-                                    i ==
-                                            (settings
-                                                ? 3
-                                                : projects
-                                                ? 2
-                                                : 0)
-                                        ? green
-                                        : muted,
-                                  ),
+                                  color: green,
+                                  size: 21,
                                 ),
-                              ],
-                            ),
+                              ),
+                              Text(
+                                ['Takes', 'Reports', 'Projects', 'Settings'][i],
+                                style: font(
+                                  13,
+                                  i ==
+                                          (settings
+                                              ? 3
+                                              : projects
+                                              ? 2
+                                              : take
+                                              ? 0
+                                              : 1)
+                                      ? green
+                                      : muted,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -813,9 +829,20 @@ class _LogPageState extends ConsumerState<LogPage> {
                       ),
                       TextButton(
                         onPressed: () => setState(() => newest = !newest),
-                        child: Text(
-                          newest ? 'Newest first' : 'Oldest first',
-                          style: font(13, muted),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              newest ? 'Newest first' : 'Oldest first',
+                              style: font(13, muted),
+                            ),
+                            Icon(
+                              newest
+                                  ? Icons.keyboard_arrow_down
+                                  : Icons.keyboard_arrow_up,
+                              size: 18,
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -1194,10 +1221,10 @@ class _EditorState extends ConsumerState<Editor> {
                             SizedBox(
                               width: (box.maxWidth - 8) / 2,
                               child: button(
-                                (t['camera'] == c ? '✓ ' : '') + 'Camera ' + c,
+                                'Camera ' + c,
                                 () =>
                                     setState(() => fields['camera']!.text = c),
-                                soft: t['camera'] == c,
+                                selected: t['camera'] == c,
                               ),
                             ),
                           SizedBox(

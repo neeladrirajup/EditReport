@@ -113,6 +113,14 @@ void main() {
     await tester.tap(find.text('Pending 1'));
     await tester.pumpAndSettle();
     expect(find.text('Completed'), findsNothing);
+    await tester.tap(find.text('All 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ New Take'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Take'), findsOneWidget);
+    await tester.tap(find.text('Save as Pending'));
+    await tester.pumpAndSettle();
+    expect((await db.takes(d['id'])).length, 3);
     await render(Editor('take', seed, false), 'NewTake');
     await tester.tap(find.text('Reaction'));
     await tester.pumpAndSettle();

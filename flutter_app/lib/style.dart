@@ -92,12 +92,15 @@ Widget button(
   VoidCallback? action, {
   bool primary = false,
   bool soft = false,
+  bool selected = false,
   double height = 46,
 }) => SizedBox(
   height: height,
   child: FilledButton(
     style: FilledButton.styleFrom(
-      backgroundColor: primary
+      backgroundColor: selected
+          ? mint
+          : primary
           ? green
           : soft
           ? const Color(0xffecf3f1)
@@ -108,19 +111,29 @@ Widget button(
           ? ink
           : green,
       padding: const EdgeInsets.symmetric(horizontal: 7),
-      side: primary || soft ? null : const BorderSide(color: line),
+      side: selected
+          ? const BorderSide(color: green)
+          : primary || soft
+          ? null
+          : const BorderSide(color: line),
       shape: rounded,
     ),
     onPressed: action,
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontFamily: "Roboto",
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (selected) const Icon(Icons.check, size: 17),
+          Text(
+            text,
+            style: const TextStyle(
+              fontFamily: "Roboto",
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
       ),
     ),
   ),
