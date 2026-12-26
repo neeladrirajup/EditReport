@@ -80,12 +80,13 @@ void main() {
     await tester.pump();
     await render(const LogPage(), 'Welcome');
     Future<void> tap(String name)async{
-     final target=find.text(name).last;
+     expect(find.text(name),findsWidgets,reason:'Expected button: '+name);final target=find.text(name).last;
      await tester.ensureVisible(target);await tester.pumpAndSettle();
      await tester.tap(target);await tester.pumpAndSettle();
     }
     await tap('+ Create New Project');
     await tester.enterText(find.byType(TextFormField).first,'first movie');
+    for(int i=1;i<=3;i++){await tester.enterText(find.byType(TextFormField).at(i),'sample');}
     await tap('Continue');
     await tester.enterText(find.byType(TextFormField).at(1),'neel');
     await tester.enterText(find.byType(TextFormField).at(2),'hyd');

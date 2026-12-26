@@ -16,6 +16,10 @@ void main(){
  await db.prefs();
  });
  tearDown(()async{await db.close();dir.deleteSync(recursive:true);});
+ testWidgets('Multi-page print report includes long notes and multiple dates',(tester)async{
+ final bytes=await tester.runAsync(()=>printSheets({'name':'Film'},[{'shooting_date':'2025-01-01'},{'shooting_date':'2025-01-02'}],[for(int i=0;i<12;i++){'scene_number':'01','take_number':i.toString(),'date':'2025-01-01','location':'Hyd','camera':'B','card_number':'','clip_number':'','comments':i==0?'long text '*400:'తెలుగు','visit_id':'a'}]));
+ expect(ascii.decode(bytes!.take(4).toList()),'%PDF');
+ });
  test('Indian Standard Time, carry forward, reminder and archived selection',()async{
  final at=DateTime.utc(2026,12,26,0,29);
  expect(today('06:00',at),'2026-12-25');

@@ -90,7 +90,7 @@ class _LogPageState extends ConsumerState<LogPage> with WidgetsBindingObserver {
  void reset(){search.clear();query='';filters={};range=null;status='All';newest=true;}
  void show(int page){if(!mounted)return;setState((){reset();tab=page;});}
  Future<void> boot()async{
- prefs=await db.prefs();projects=await db.projects();archived=!projects.any((p)=>p['archived']==0);
+ prefs=await db.prefs();projects=await db.projects();archived=projects.isNotEmpty&&!projects.any((p)=>p['archived']==0);
  dateKey=today(prefs['day_start']);
  project=widget.project??projects.where((p)=>p['id']==prefs['current_project']&&p['archived']==0).firstOrNull;
  day=null;days=[];takes=[];visits=[];cameras=[];
@@ -113,7 +113,7 @@ class _LogPageState extends ConsumerState<LogPage> with WidgetsBindingObserver {
  Future<void> open(Data p,{Data? selected})async{
  final chosen=selected??await db.ensure(p['id']);
  await db.setting('current_project',p['id']);
- project=p;day=chosen;await refresh();show(0);
+ archived=false;project=p;day=chosen;await refresh();show(0);
  }
  Future<void> samples()async{await db.samples();await open((await db.projects()).first);}
  void tick(){
@@ -427,7 +427,7 @@ class _LogPageState extends ConsumerState<LogPage> with WidgetsBindingObserver {
  final f=format=='print'?'pdf':format=='share'?'csv':format;
  final title=p['name']+' · '+(ds.length==1?ds.first['shooting_date']:ds.length.toString()+' shooting days');
  final filename=title.replaceAll(RegExp(r'[^\w-]+'),'_')+'.'+f;
- final bytes=await report(f,title,entries);
+ final bytes=f=="pdf"?await printSheets(p,ds,entries,filtered:results):await report(f,title,entries);
  if(format=='print'){await Printing.layoutPdf(name:filename,onLayout:(_)=>bytes);return;}
  if(format=='share'){
  final box=mounted?context.findRenderObject() as RenderBox?:null;
@@ -758,7 +758,7 @@ class _EditorState extends ConsumerState<Editor> {
                 },
           validator: (v) =>
               [
-                    'name',
+                    'name','production','director','dop',
                     'prepared_by',
                     'location',
                     'scene_number',
