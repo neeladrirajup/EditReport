@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+# Generate platform hosts in a disposable folder, leaving the Dart sources intact.
+scratch=$(mktemp -d)
+flutter create --no-pub --platforms=android,ios --org com.neelpenmetsa.labs --project-name finaltake "$scratch/host"
+for platform in android ios; do
+  if [ ! -d "$platform" ]; then cp -R "$scratch/host/$platform" .; fi
+done
+sed -i.bak 's/android:label="finaltake"/android:label="FinalTake Flutter"/' android/app/src/main/AndroidManifest.xml
+flutter pub get
