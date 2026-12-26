@@ -1,0 +1,32 @@
+name: FinalTake browser preview
+on:
+  push:
+    branches: [finaltake-web-preview]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          cache: true
+      - run: |
+          flutter create --platforms web --project-name finaltake --no-pub /tmp/finaltake
+          cp -r /tmp/finaltake/web .
+          flutter pub get
+          dart format lib
+          python3 preview.py
+          npm install --prefix /tmp/browser sql.js@1.13.0
+          cp /tmp/browser/node_modules/sql.js/dist/sql-wasm.{js,wasm} web/
+          flutter build web --no-web-resources-cdn --pwa-strategy=none
+          find build/web -name '*.map' -delete
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FinalTake-web
+          path: flutter_app/build/web
