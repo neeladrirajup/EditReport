@@ -7,7 +7,7 @@ import 'store.dart';
 
 Future<Uint8List> report(String format, String title, List<Data> takes) async {
   const columns = [
-    'scene_number',
+    'project','production','director','dop','date','by', 'scene_number',
     'take_number',
     'camera',
     'card_number',
@@ -20,7 +20,7 @@ Future<Uint8List> report(String format, String title, List<Data> takes) async {
   ];
   final table = [
     [
-      'Scene',
+      'Project Name','Production Name','Director','DOP','Shooting Date','Prepared By','Scene',
       'Take',
       'Camera',
       'Card',
@@ -62,10 +62,10 @@ Future<Uint8List> report(String format, String title, List<Data> takes) async {
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.landscape,
       maxPages: 500,
-      header: (_) => pw.Text(title),
+      header: (_) => pw.Padding(padding:const pw.EdgeInsets.only(bottom:10),child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[pw.Text(title,style:pw.TextStyle(fontSize:17,fontWeight:pw.FontWeight.bold)),if(takes.isNotEmpty)pw.Text(['Production','Director','DOP'].asMap().entries.map((e)=>e.value+' '+table[1][e.key+1]).join('    '))])),footer:(c)=>pw.Text('FinalTake    '+c.pageNumber.toString()+' / '+c.pagesCount.toString()),
       build: (_) => [
         pw.TableHelper.fromTextArray(
-          data: table,
+          data:[table.first.skip(4).toList(),for(final r in table.skip(1))r.skip(4).toList()],
           cellStyle: const pw.TextStyle(fontSize: 8),
           headerStyle: const pw.TextStyle(fontSize: 9),
         ),

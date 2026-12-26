@@ -23,6 +23,14 @@ jobs:
           flutter-version: '3.32.8'
       - run: sh bootstrap.sh
       - run: python3 test/sql.py
+      - run: dart format lib test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flutter-source
+          path: |
+            flutter_app/lib
+            flutter_app/test
+            flutter_app/pubspec.lock
       - run: flutter analyze --no-fatal-infos
       - run: flutter test --update-goldens
         env:

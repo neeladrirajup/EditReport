@@ -1,9 +1,12 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 import 'package:uuid/uuid.dart';
 
+part 'work.dart';
+part 'legacy.dart';
 typedef Data = Map<String, dynamic>;
 const uid = Uuid();
 const shots = [
@@ -69,7 +72,7 @@ class Store extends GeneratedDatabase {
     );
   });
   Future<void> project(String id, List<String> fields) => write(() async {
-    final values = [fields.first.toUpperCase(), ...fields.skip(1)];
+    final values = [fields.first.toUpperCase(), ...fields.skip(1).map(titleCase)];
     if (id.isEmpty) {
       await customStatement(
         'INSERT INTO Projects VALUES(?,(SELECT coalesce(max(position),-1)+1 FROM Projects),?,?,?,?,0,0)',
@@ -161,7 +164,7 @@ class Store extends GeneratedDatabase {
           ...values.take(2),
           d,
           ...values.skip(2),
-          DateTime.now().toLocal().toString().substring(11, 16),
+          ist().toString().substring(11,16),
         ],
       );
     } else {
@@ -175,19 +178,7 @@ class Store extends GeneratedDatabase {
   Future<void> backup(String file) => customStatement('VACUUM INTO ?', [file]);
   Future<void> restore(String file) async {
     final input = sql.sqlite3.open(file, mode: sql.OpenMode.readOnly);
-    const tables = [
-      'Projects',
-      'ShootingDays',
-      'Locations',
-      'LocationVisits',
-      'Cameras',
-      'ShotTypes',
-      'Takes',
-      'Drafts',
-      'Settings',
-      'BackupHistory',
-      'Attributes',
-    ];
+
     try {
       input.execute('PRAGMA trusted_schema=OFF');
       final reference = sql.sqlite3.openInMemory();
@@ -200,8 +191,9 @@ class Store extends GeneratedDatabase {
             .map((r) => r['sql'])
             .join(';')
             .replaceAll(RegExp(r'\s+'), ' ');
-        if (input.userVersion != 4 ||
-            defs(input) != defs(reference) ||
+        final expected=defs(reference);
+        final old=expected.replaceFirst(RegExp(r'CREATE UNIQUE INDEX completed_clip[^;]+;?'),'').replaceFirst('UNIQUE(day_id,position), FOREIGN KEY(visit_id','UNIQUE(day_id,position), UNIQUE(day_id,camera_id,card_number,clip_number), FOREIGN KEY(visit_id');
+        if (!((input.userVersion==4&&defs(input)==expected)||(input.userVersion==3&&defs(input)==old)) ||
             input.select('PRAGMA integrity_check').single.values.first !=
                 'ok' ||
             input.select('PRAGMA foreign_key_check').isNotEmpty ||
@@ -210,6 +202,8 @@ class Store extends GeneratedDatabase {
       } finally {
         reference.dispose();
       }
+      final cfg=input.select('SELECT * FROM Settings').single;
+      if(!validTime(cfg['day_start'])||input.select('SELECT shooting_date FROM ShootingDays').any((r)=>!validDate(r['shooting_date'])))throw const FormatException('Invalid shooting date or time.');
       await write(() async {
         for (final t in tables.reversed) {
           await customStatement('DELETE FROM ' + t);
