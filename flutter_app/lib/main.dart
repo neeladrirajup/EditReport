@@ -1947,7 +1947,7 @@ class _EditorState extends ConsumerState<Editor> {
         ? (widget.editing ? 'Edit Project' : 'Create New Project')
         : 'Shooting Day';
     final cameras = <String>{
-      ...?widget.seed['cameras'] as Set<String>?,
+      if (take) ...?(widget.seed['cameras'] as Set<String>?),
       if (take) t['camera'] as String,
     };
     Widget pair(Widget a, Widget b) => Row(
