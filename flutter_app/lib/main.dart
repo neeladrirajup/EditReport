@@ -588,11 +588,13 @@ class _PickerState extends State<Picker> {
             const SizedBox(height: 12),
             if (ids.isEmpty) const Text('No matching shots'),
             Expanded(
-              child: GridView.count(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                mainAxisExtent: 148,
+              child: GridView(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: 148,
+                ),
                 children: [
                   for (final i in ids)
                     Card(
