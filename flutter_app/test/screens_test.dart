@@ -79,43 +79,58 @@ void main() {
     });
     await tester.pump();
     await render(const LogPage(), 'Welcome');
-    Future<void> tap(String name)async{
-     expect(find.text(name),findsWidgets,reason:'Expected button: '+name);final target=find.text(name).last;
-     await tester.ensureVisible(target);await tester.pumpAndSettle();
-     await tester.tap(target);await tester.pumpAndSettle();
+    Future<void> tap(String name) async {
+      expect(find.text(name), findsWidgets, reason: 'Expected button: ' + name);
+      final target = find.text(name).last;
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
     }
+
     await tap('+ Create New Project');
-    await tester.enterText(find.byType(TextFormField).first,'first movie');
-    for(int i=1;i<=3;i++){await tester.enterText(find.byType(TextFormField).at(i),'sample');}
+    await tester.enterText(find.byType(TextFormField).first, 'first movie');
+    for (int i = 1; i <= 3; i++) {
+      await tester.enterText(find.byType(TextFormField).at(i), 'sample');
+    }
     await tap('Continue');
-    await tester.enterText(find.byType(TextFormField).at(1),'neel');
-    await tester.enterText(find.byType(TextFormField).at(2),'hyd');
+    await tester.enterText(find.byType(TextFormField).at(1), 'neel');
+    await tester.enterText(find.byType(TextFormField).at(2), 'hyd');
     await tap('Save');
-    expect(find.text('FIRST MOVIE'),findsOneWidget);
+    expect(find.text('FIRST MOVIE'), findsOneWidget);
     await tap('+ New Take');
     await tap('+ Add');
-    await tester.enterText(find.descendant(of:find.byType(AlertDialog),matching:find.byType(TextField)),'B');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'B',
+    );
     await tap('Use camera');
     await tap('Save Take');
-    expect(find.text('1 of 1 completed'),findsOneWidget);
+    expect(find.text('1 of 1 completed'), findsOneWidget);
     await tap('Cam B');
-    await tester.tap(find.byTooltip('Delete'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
     await tap('Delete take');
     await tap('Undo');
-    expect(find.text('1 of 1 completed'),findsOneWidget);
+    expect(find.text('1 of 1 completed'), findsOneWidget);
     await tap('Reports');
     await tap('View report');
-    expect(find.text('Report Preview'),findsOneWidget);
+    expect(find.text('Report Preview'), findsOneWidget);
     await tap('Settings');
-    expect(find.text('Start time'),findsOneWidget);
+    expect(find.text('Start time'), findsOneWidget);
     await tap('Projects');
     await tap('Archive');
     await tap('Archive');
     await tap('Restore');
     await tester.pumpWidget(const SizedBox());
-    await db.write(()async{
-     await db.customStatement("UPDATE Settings SET current_project=NULL");
-     for(final t in tables.reversed){if(t!='Settings')await db.customStatement('DELETE FROM '+t);}
+    await db.write(() async {
+      await db.customStatement("UPDATE Settings SET current_project=NULL");
+      for (final t in tables.reversed) {
+        if (t != 'Settings') await db.customStatement('DELETE FROM ' + t);
+      }
     });
     await db.project('', ['ONE MINUTE', 'Crescent Films', 'Arjun Rao', 'Ravi']);
     final p = (await db.rows('SELECT * FROM Projects')).single;

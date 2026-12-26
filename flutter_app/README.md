@@ -4,7 +4,7 @@ Work in progress based on Android preview 2.0.5-ui.14. This directory is an inde
 
 ## Development
 
-Use Flutter 3.32.8 with Dart 3.8.1, JDK 17 and an Android SDK configured for Flutter. From this directory on Linux or macOS, run:
+Start with a clean checkout when switching Android identifiers. Use Flutter 3.32.8 with Dart 3.8.1, JDK 17 and an Android SDK configured for Flutter. From this directory on Linux or macOS, run:
 
     sh bootstrap.sh
     python3 test/sql.py
@@ -12,20 +12,24 @@ Use Flutter 3.32.8 with Dart 3.8.1, JDK 17 and an Android SDK configured for Flu
     flutter test
     flutter run
 
-The bootstrap generates stock Android and iOS shells in ignored folders. Android uses com.neelpenmetsa.labs.classic.finaltake and appears as FinalTake Classic. iOS builds require macOS, Xcode and signing. A debug installer is for testing only. Never commit signing material.
+The bootstrap generates stock Android and iOS shells in ignored folders. Android uses com.neelpenmetsa.labs.studio.finaltake and appears as FinalTake Studio. iOS builds require macOS, Xcode and signing. A debug installer is for testing only. Never commit signing material.
 
-## Data transfer
+## Move existing projects into the test app
 
-Use a disposable copy of a FinalTake ui.14 SQLite v4 .db export. On the Projects screen use the overflow menu and select Restore backup. Restore replaces the Flutter database after confirmation. Verify project, day and take counts, reopen the application, then export and restore a second copy. Android's existing private database stays separate.
+1. Export a backup from the original FinalTake app. Keep that app and a second copy of the backup.
+2. Install FinalTake Studio separately. On the welcome screen choose Restore from Backup. For a populated installation use Settings, then Restore from backup.
+3. Select a trusted FinalTake SQLite v4 or v3 backup, or a legacy version 1 JSON export. Confirm only after backing up the Studio database. Restore replaces all projects inside Studio, including archived projects, settings and drafts. A failed database import rolls back.
+4. Compare project, date and take counts, then reopen the app. Verify a fresh Studio backup before relying on it. Backups are unencrypted.
 
-Drift uses the existing relational schema, including settings, drafts, history and typed attributes. The Flutter UI currently exposes only a subset of those tables. Files are unencrypted. Only use trusted backups.
+## Implemented workflows
 
-## Current scope
+- Welcome, sample projects, project setup, editing, archiving, reopening and restoring projects.
+- Shooting days based on IST, date corrections, rollover, carry forward, changed locations with visit history and report preparers.
+- Scene and take steppers, camera selection and creation, clip suggestions, duplicate checks, searchable illustrated shots, descriptions, comments, draft recovery and deletion with undo.
+- Progress counts, Pending and Completed status, search, filters and sort order.
+- Day and location search, date range, inline report preview, selected results, all-project-day exports, PDF, print, Excel and CSV sharing.
+- SQLite backups, import, and in-app backup reminders. Printing and sharing open the platform dialogs. PDF text uses Flutter font shaping and is rendered as page images.
 
-- Project creation and editing, shooting days and location visits, camera and take entry, Pending and Completed filters, search, order reversal and illustrated shot selection.
-- SQLite v4 snapshot export and transactional import. Daily CSV, XLSX and PDF exports use the visible take list.
-- The SQL smoke test checks real SQLite queries independently. The Dart integration test covers saving, rollback, restoring and generating reports. Neither replaces Android testing.
+## Test and release boundary
 
-## Before release
-
-Validate Android and iOS builds, fonts for Telugu PDF output, original report layout and large files. Port legacy JSON and older database migration, draft autosave, archive management, deletion and undo, detailed filters, reminders, basic settings expansion, per-camera clip suggestions, sharing and printing. Verify all original UI workflows and data on devices before switching installers. Keep existing Android builds on their current signing identity.
+Run the SQL smoke test and Flutter tests above. Check native file selection, restore, share targets, printers, a long shoot, Telugu text, and lifecycle changes on devices. Test APKs use disposable signing credentials. Do not uninstall previous builds to resolve signature conflicts. Reuse a private signing identity for release builds. No signing key is included.
