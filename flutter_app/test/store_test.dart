@@ -4,6 +4,17 @@ import 'package:finaltake/store.dart';
 import 'package:finaltake/reports.dart';
 
 void main() {
+  test('Avoid existing clips across gaps and preserve prefixes and suffixes',(){
+    final rows = <Data>[
+      for(final clip in ['c008a','C009A','C010A'])
+        {'card_number':'a001','camera':'A','clip_number':clip},
+    ];
+    expect(availableClip(rows,'A','A001'),'C011A');
+    expect(availableClip(rows,'B','A001'),'C001');
+    expect(availableClip(rows,'A','A002'),'C001');
+    expect(availableClip([{'card_number':'A','camera':'A','clip_number':'TXT'}],'A','A'),'C001');
+    expect(next('C99999999999999999999'),'C100000000000000000000');
+  });
   test(
     'Version 4 planning, completion, duplicate rollback and restore',
     () async {

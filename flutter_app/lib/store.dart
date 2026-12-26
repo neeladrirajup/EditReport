@@ -31,8 +31,24 @@ bool complete(Data t) => [
 ].every((k) => (t[k] ?? '').toString().trim().isNotEmpty);
 String next(String s) => s.replaceFirstMapped(
   RegExp(r'\d+(?=\D*$)'),
-  (m) => (int.parse(m[0]!) + 1).toString().padLeft(m[0]!.length, '0'),
+  (m) => (BigInt.parse(m[0]!) + BigInt.one).toString().padLeft(m[0]!.length, '0'),
 );
+
+String availableClip(List<Data> history, String camera, String card) {
+  final used = <String>{
+    for(final t in history)
+      if(complete(t) && t['camera'].toString().toUpperCase()==camera.toUpperCase() &&
+         t['card_number'].toString().trim().toUpperCase()==card.trim().toUpperCase())
+        t['clip_number'].toString().trim().toUpperCase(),
+  };
+  if(used.isEmpty) return 'C001';
+  var candidate = next(used.first);
+  if(candidate==used.first) candidate = 'C001';
+  while(used.contains(candidate)) {
+    candidate = next(candidate);
+  }
+  return candidate;
+}
 
 class Store extends GeneratedDatabase {
   final String schema;

@@ -98,6 +98,23 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(2), 'hyd');
     await tap('Save');
     expect(find.text('FIRST MOVIE'), findsOneWidget);
+    await tap('Details ›');
+    await tap('Edit project');
+    await tester.enterText(find.byType(TextFormField).first,'edited film');
+    await tester.enterText(find.byType(TextFormField).at(1),'crescent films');
+    await tap('Save changes');
+    expect(find.text('EDITED FILM'),findsOneWidget);
+    await tap('Details ›');
+    expect(find.text('Crescent Films'),findsOneWidget);
+    await tap('Edit shooting day');
+    await tester.enterText(find.byType(TextFormField).at(1),'neel raju');
+    await tap('Save changes');
+    await tap('Details ›');
+    expect(find.text('Neel Raju'),findsOneWidget);
+    await tap('Change Location');
+    await tester.enterText(find.descendant(of:find.byType(AlertDialog),matching:find.byType(TextField)),'film city');
+    await tap('Change Location');
+    expect(find.text('Film City'),findsWidgets);
     await tap('+ New Take');
     await tap('+ Add');
     await tester.enterText(
@@ -110,6 +127,12 @@ void main() {
     await tap('Use camera');
     await tap('Save Take');
     expect(find.text('1 of 1 completed'), findsOneWidget);
+    await tap('Cam B');
+    await tap('Save changes');
+    await tap('Newest first');
+    await tap('Cam B');
+    await tap('Save changes');
+    expect(find.text('Oldest first'),findsOneWidget);
     await tap('Cam B');
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();

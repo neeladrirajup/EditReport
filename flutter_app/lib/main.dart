@@ -411,7 +411,9 @@ class _LogPageState extends ConsumerState<LogPage> with WidgetsBindingObserver {
       'take_number': next(last['take_number'] ?? '00'),
       'camera': last['camera'] ?? cameras.firstOrNull?['name'] ?? 'A',
       'card_number': last['card_number'] ?? '001',
-      'clip_number': next(last['clip_number'] ?? 'C000'),
+      'clip_number': last.isNotEmpty && !complete(last)
+          ? next(last['clip_number'] ?? '')
+          : availableClip(takes,last['camera'] ?? cameras.firstOrNull?['name'] ?? 'A',last['card_number'] ?? '001'),
       'description': last['description'],
       'shot': last['shot'] ?? 'Master',
       ...?original,
@@ -1693,18 +1695,9 @@ class _EditorState extends ConsumerState<Editor> {
         fields['card_number']!.text.trim().isEmpty ||
         fields['clip_number']!.text.trim().isEmpty)
       return;
-    final match = (widget.seed['history'] as List<Data>? ?? [])
-        .where(
-          (t) =>
-              complete(t) &&
-              t['camera'] == fields['camera']!.text &&
-              t['card_number'].toLowerCase() ==
-                  fields['card_number']!.text.trim().toLowerCase(),
-        )
-        .firstOrNull;
-    fields['clip_number']!.text = match == null
-        ? 'C001'
-        : next(match['clip_number']).toUpperCase();
+    fields['clip_number']!.text = availableClip(
+        widget.seed['history'] as List<Data>? ?? [],
+        fields['camera']!.text, fields['card_number']!.text);
   }
 
   Future<void> cancel() async {
@@ -1816,8 +1809,8 @@ class _EditorState extends ConsumerState<Editor> {
     void bump(int n) {
       final match = RegExp(r'\d+(?=\D*$)').firstMatch(f.text);
       if (match == null) return;
-      final x = int.parse(match[0]!) + n;
-      if (x < 1) return;
+      final x = BigInt.parse(match[0]!) + BigInt.from(n);
+      if (x < BigInt.one) return;
       setState(() {
         f.text = f.text.replaceRange(
           match.start,
