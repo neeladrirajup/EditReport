@@ -1,7 +1,7 @@
 name: FinalTake Flutter preview
 on:
   push:
-    branches: [flutter-migration]
+    branches: [flutter-migration, finaltake-web-preview]
     paths: ['flutter_app/**', '.github/workflows/flutter.yml']
   workflow_dispatch:
 permissions:

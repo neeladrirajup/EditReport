@@ -1003,7 +1003,7 @@ class _LogPageState extends ConsumerState<LogPage> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
       children: [
-        summary(p['name'], d, takes: takes, details: () => run(details)),
+        summary(p['name'], d, takes: takes, details: details),
         gap,
         if (d['shooting_date'] != dateKey) ...[
           button(
@@ -1115,51 +1115,59 @@ class _LogPageState extends ConsumerState<LogPage> with WidgetsBindingObserver {
   }
 
   Future<void> details() async {
-    final p = project!;
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (c) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(p['name'], style: font(22, green)),
-              gap,
-              for (final e in {
-                'production': 'Production',
-                'director': 'Director',
-                'dop': 'DOP',
-              }.entries)
-                Text(e.value + ' · ' + (p[e.key] ?? '')),
-              gap,
-              Text('Prepared by ' + (day!['prepared_by'] ?? '')),
-              gap,
-              for (final v in visits) Text(visitLabel(v['id'])),
-              gap,
-              ListTile(
-                title: const Text('Edit project'),
-                onTap: () => Navigator.pop(c, 'project'),
-              ),
-              ListTile(
-                title: const Text('Edit shooting day'),
-                onTap: () => Navigator.pop(c, 'day'),
-              ),
-              ListTile(
-                title: const Text('Change Location'),
-                onTap: () => Navigator.pop(c, 'location'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (choice == 'project') await projectForm(p);
-    if (choice == 'day') await daily(day);
-    if (choice == 'location') await switchPlace();
+    if (busy || project == null || day == null) return;
+    final p = project!, d = day!;
+    Widget info(IconData icon,String label,String? value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical:6),
+      child: Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Icon(icon,color:green,size:19),space,
+        SizedBox(width:98,child:Text(label,style:font(14,muted,FontWeight.normal))),
+        Expanded(child:Text((value??'').isEmpty?'—':value!,style:font(15))),
+      ]));
+    final route = ModalBottomSheetRoute<String>(
+      isScrollControlled:true, useSafeArea:true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      backgroundColor: Colors.white,
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+      builder:(c){
+        void close([String? id]) {if(ModalRoute.of(c)?.isCurrent==true) Navigator.of(c).pop(id);}
+        Widget action(String id,IconData icon,String text)=>Padding(
+          padding:const EdgeInsets.only(top:8),
+          child:Material(color:fog,borderRadius:BorderRadius.circular(14),clipBehavior:Clip.antiAlias,
+            child:ListTile(leading:Icon(icon,color:green), title:Text(text,style:font(16)),
+            trailing:const Icon(Icons.chevron_right,color:green), onTap:()=>close(id))));
+        return SafeArea(top:false,child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,12,18,20),
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Center(child:Container(height:4,width:40,decoration:BoxDecoration(color:line,borderRadius:BorderRadius.circular(4)))),
+            Row(children:[Expanded(child:Text(p['name'],style:font(21,green))),
+              IconButton(tooltip:'Close',onPressed:()=>close(),icon:const Icon(Icons.close))]),
+            info(Icons.business_outlined,'Production',p['production']),
+            info(Icons.chair_alt_outlined,'Director',p['director']),
+            info(Icons.camera_alt_outlined,'DOP',p['dop']),
+            gap,
+            Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(16)),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(dateLabel(d['shooting_date']),style:font(16,green)),
+                info(Icons.person_outline,'Prepared by',d['prepared_by']),
+                for(final v in visits) Padding(padding:const EdgeInsets.only(top:5),child:Row(children:[
+                  const Icon(Icons.location_on_outlined,size:18,color:green),space,
+                  Expanded(child:Text(visitLabel(v['id']),style:font(14,ink,FontWeight.normal)))
+                ])),
+              ])),
+            const SizedBox(height:6),
+            action('project',Icons.edit_outlined,'Edit project'),
+            action('day',Icons.calendar_month_outlined,'Edit shooting day'),
+            action('location',Icons.edit_location_alt_outlined,'Change Location'),
+          ])));
+      });
+    final choice = await Navigator.of(context).push(route);
+    await route.completed;
+    if (!mounted || choice == null) return;
+    switch(choice){
+      case 'project': await run(()=>projectForm(p));
+      case 'day': await run(()=>daily(d));
+      case 'location': await run(switchPlace);
+    }
   }
 
   Widget projectList() {
@@ -1572,6 +1580,22 @@ class _LogPageState extends ConsumerState<LogPage> with WidgetsBindingObserver {
   }
 }
 
+const upperFields = {'name','card_number','clip_number'};
+const wordFields = {'production','director','dop'};
+String fieldCase(String key,String text) {
+  if(upperFields.contains(key)) return text.toUpperCase();
+  if(!wordFields.contains(key)) return text;
+  return text.replaceAllMapped(RegExp(r"(^|[\s.'(/-])[a-z]"),(m)=>m[0]!.toUpperCase());
+}
+TextEditingValue formatField(String key,TextEditingValue v){
+  if(!v.composing.isCollapsed) return v;
+  final text = fieldCase(key,v.text);
+  if(text==v.text) return v;
+  int offset(int i)=> i<0 ? i : fieldCase(key,v.text.substring(0,i)).length;
+  return v.copyWith(text:text,composing:TextRange.empty,selection:v.selection.copyWith(
+    baseOffset:offset(v.selection.baseOffset),extentOffset:offset(v.selection.extentOffset)));
+}
+
 class Editor extends ConsumerStatefulWidget {
   final String level;
   final Data seed;
@@ -1607,13 +1631,13 @@ class _EditorState extends ConsumerState<Editor> {
   };
   late final fields = {
     for (final k in labels.keys)
-      k: TextEditingController(text: widget.seed[k] ?? ''),
+      k: TextEditingController(text: fieldCase(k,widget.seed[k] ?? '')),
   };
   late String shot = widget.seed['shot'] ?? 'Master';
   bool busy = false;
   Data get value => {
     ...widget.seed,
-    for (final f in fields.entries) f.key: f.value.text.trim(),
+    for (final f in fields.entries) f.key: fieldCase(f.key,f.value.text.trim()),
     'shot': shot,
   };
   @override
@@ -1680,7 +1704,7 @@ class _EditorState extends ConsumerState<Editor> {
         .firstOrNull;
     fields['clip_number']!.text = match == null
         ? 'C001'
-        : next(match['clip_number']);
+        : next(match['clip_number']).toUpperCase();
   }
 
   Future<void> cancel() async {
@@ -1825,6 +1849,9 @@ class _EditorState extends ConsumerState<Editor> {
         titleRow(icon, labels[k]!),
         TextFormField(
           controller: f,
+          textCapitalization:upperFields.contains(k)?TextCapitalization.characters:wordFields.contains(k)?TextCapitalization.words:TextCapitalization.none,
+          autocorrect:!upperFields.contains(k),
+          inputFormatters:[if(upperFields.contains(k)||wordFields.contains(k)) TextInputFormatter.withFunction((_,v)=>formatField(k,v))],
           style: font(
             step ? 17 : 15,
             ink,
