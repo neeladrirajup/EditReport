@@ -26,6 +26,17 @@ void main() {
           );
       }
       await loader.load();
+      final icons = FontLoader('MaterialIcons');
+      icons.addFont(
+        Future.value(
+          ByteData.sublistView(
+            File(
+              '$fonts/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+            ).readAsBytesSync(),
+          ),
+        ),
+      );
+      await icons.load();
     }
     final dir = Directory.systemTemp.createTempSync();
     final db = Store(
@@ -40,7 +51,11 @@ void main() {
           container: root,
           child: RepaintBoundary(
             key: ValueKey(name),
-            child: MaterialApp(theme: theme(), home: page),
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: theme(),
+              home: page,
+            ),
           ),
         ),
       );
@@ -53,6 +68,16 @@ void main() {
         );
     }
 
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: Text('prepare'))),
+    );
+    final ctx = tester.element(find.text('prepare'));
+    await tester.runAsync(() async {
+      for (final name in ['logo.png', for (int i = 0; i < 13; i++) '$i.webp']) {
+        await precacheImage(AssetImage('assets/' + name), ctx);
+      }
+    });
+    await tester.pump();
     await render(const LogPage(), 'Welcome');
     await db.project('', ['ONE MINUTE', 'Crescent Films', 'Arjun Rao', 'Ravi']);
     final p = (await db.rows('SELECT * FROM Projects')).single;
@@ -87,7 +112,7 @@ void main() {
     expect(find.text('1 of 2 completed'), findsOneWidget);
     await tester.tap(find.text('Pending 1'));
     await tester.pumpAndSettle();
-    expect(find.text('✓ Completed'), findsNothing);
+    expect(find.text('Completed'), findsNothing);
     await render(Editor('take', seed, false), 'NewTake');
     await tester.tap(find.text('Reaction'));
     await tester.pumpAndSettle();

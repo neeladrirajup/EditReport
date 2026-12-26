@@ -9,7 +9,7 @@ const green = Color(0xff00795b),
     fog = Color(0xfff3f6f7);
 const gap = SizedBox(height: 12), space = SizedBox(width: 10);
 TextStyle font(double size, [Color c = ink, FontWeight w = FontWeight.bold]) =>
-    TextStyle(fontSize: size, color: c, fontWeight: w);
+    TextStyle(fontFamily: "Roboto", fontSize: size, color: c, fontWeight: w);
 final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
 ThemeData theme() {
   final border = OutlineInputBorder(
@@ -18,6 +18,7 @@ ThemeData theme() {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: "Roboto",
     scaffoldBackgroundColor: fog,
     colorScheme: ColorScheme.fromSeed(
       seedColor: green,
@@ -111,17 +112,37 @@ Widget button(
       shape: rounded,
     ),
     onPressed: action,
-    child: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontFamily: "Roboto",
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
   ),
 );
-Widget tag(String s, Color bg, Color fg, {double radius = 7}) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-  decoration: BoxDecoration(
-    color: bg,
-    borderRadius: BorderRadius.circular(radius),
-  ),
-  child: Text(s, style: font(13, fg)),
-);
+Widget tag(String s, Color bg, Color fg, {IconData? icon, double radius = 7}) =>
+    Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(child: Text(s, style: font(13, fg))),
+        ],
+      ),
+    );
 Widget titleRow(IconData icon, String label) => Padding(
   padding: const EdgeInsets.only(bottom: 7),
   child: Row(
@@ -276,7 +297,7 @@ Widget takeCard(Data t, VoidCallback edit) {
         children: [
           Row(
             children: [
-              Flexible(
+              Expanded(
                 child: Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 10,
@@ -289,7 +310,7 @@ Widget takeCard(Data t, VoidCallback edit) {
               ),
               space,
               Text(
-                t['recorded_time'] ?? '',
+                clock(t['recorded_time'] ?? ''),
                 style: font(13, muted, FontWeight.w500),
               ),
             ],
@@ -321,9 +342,10 @@ Widget takeCard(Data t, VoidCallback edit) {
                 ),
               ),
               tag(
-                ok ? '✓ Completed' : '◷ Pending',
+                ok ? 'Completed' : 'Pending',
                 ok ? mint : const Color(0xfffff1d5),
                 ok ? green : const Color(0xff884600),
+                icon: ok ? Icons.check : Icons.schedule,
                 radius: 15,
               ),
             ],
@@ -377,4 +399,11 @@ Widget takeCard(Data t, VoidCallback edit) {
       pad: 16,
     ),
   );
+}
+
+String clock(String raw) {
+  final m = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(raw);
+  if (m == null) return raw;
+  final h = int.parse(m[1]!);
+  return '${h % 12 == 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? "AM" : "PM"}';
 }

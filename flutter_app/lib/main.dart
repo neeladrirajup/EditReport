@@ -113,6 +113,10 @@ class _LogPageState extends ConsumerState<LogPage> {
         );
         if (yes == true) {
           await db.restore(file.path);
+          if (mounted) {
+            setState(() => tab = 0);
+            Navigator.popUntil(context, (r) => r.isFirst);
+          }
           notice('Projects restored');
         }
         return;
@@ -420,7 +424,7 @@ class _LogPageState extends ConsumerState<LogPage> {
                 ),
                 const SizedBox(height: 56),
                 button(
-                  '＋ Create New Project',
+                  '+ Create New Project',
                   busy ? null : () => edit([]),
                   primary: true,
                   height: 54,
@@ -505,10 +509,10 @@ class _LogPageState extends ConsumerState<LogPage> {
         ? 'FinalTake'
         : 'Reports';
     final action = take
-        ? '＋ New Take'
+        ? '+ New Take'
         : projects
-        ? '＋ Create New Project'
-        : '＋ Shooting Day';
+        ? '+ Create New Project'
+        : '+ Shooting Day';
     return Scaffold(
       appBar: bar(
         context,
@@ -705,12 +709,7 @@ class _LogPageState extends ConsumerState<LogPage> {
                         leading: const Icon(Icons.restore, color: green),
                         title: const Text('Restore from Backup'),
                         onTap: () {
-                          if (projects) {
-                            run(() => transfer('restore', []));
-                          } else {
-                            Navigator.popUntil(context, (r) => r.isFirst);
-                            notice('Choose Restore from Backup in My Projects');
-                          }
+                          run(() => transfer('restore', []));
                         },
                       ),
                     ],
@@ -815,7 +814,7 @@ class _LogPageState extends ConsumerState<LogPage> {
                       TextButton(
                         onPressed: () => setState(() => newest = !newest),
                         child: Text(
-                          newest ? 'Newest first ⌄' : 'Oldest first ⌃',
+                          newest ? 'Newest first' : 'Oldest first',
                           style: font(13, muted),
                         ),
                       ),
@@ -910,7 +909,7 @@ class _EditorState extends ConsumerState<Editor> {
       'card_number': 'Card (optional)',
       'clip_number': 'Clip (optional)',
       'description': 'Description',
-      'comments': 'Comments',
+      'comments': 'Comments (optional)',
     },
   };
   late final fields = {
@@ -1203,7 +1202,7 @@ class _EditorState extends ConsumerState<Editor> {
                             ),
                           SizedBox(
                             width: (box.maxWidth - 8) / 2,
-                            child: button('＋ Add', addCamera),
+                            child: button('+ Add', addCamera),
                           ),
                         ],
                       ),
@@ -1224,7 +1223,7 @@ class _EditorState extends ConsumerState<Editor> {
                       )
                     else
                       tag(
-                        '◷ Pending · Add both Card and Clip to complete this take.',
+                        'Pending · Add both Card and Clip to complete this take.',
                         const Color(0xfffff1d5),
                         const Color(0xff884600),
                       ),
@@ -1301,17 +1300,12 @@ class _PickerState extends State<Picker> {
         MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: FractionallySizedBox(
-        heightFactor: .87,
+        heightFactor: .86,
         child: Column(
           children: [
             Row(
               children: [
-                Expanded(
-                  child: Text(
-                    'Select shot type',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
+                Expanded(child: Text('Select shot type', style: font(21))),
                 const CloseButton(),
               ],
             ),
@@ -1330,11 +1324,13 @@ class _PickerState extends State<Picker> {
                   crossAxisCount: 2,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: 148,
+                  mainAxisExtent: 134,
                 ),
                 children: [
                   for (final i in ids)
                     Card(
+                      color: Colors.white,
+                      elevation: 0,
                       margin: EdgeInsets.zero,
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
